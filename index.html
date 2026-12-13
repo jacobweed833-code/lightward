@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lightward</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="a/ic/Lantern.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">LIGHTWARD</div>
+    <div id="status"></div>
+    <div class="spacer"></div>
+    <label class="speed">AI speed <select id="speed"><option value="1600">Slow</option><option value="300" selected>Normal</option><option value="60">Fast</option></select></label>
+    <label class="speed" title="Show each player's Bonfire as they act"><input type="checkbox" id="follow"> Follow turns</label>
+    <button id="btnMusic" class="snd" title="Music">♫</button><input type="range" id="mvol" min="0" max="1" step="0.05" title="Music volume"><button id="btnSound" class="snd">🔊</button><input type="range" id="vol" min="0" max="1" step="0.05" title="Volume">
+    <button id="btnZoomFit" title="Fit the board">Fit board</button>
+    <button id="btnUndo" title="Undo your last decision">↶ Undo</button>
+    <button id="btnNew">New game</button>
+  </header>
+  <main id="main">
+    <section id="table">
+      <div id="boardwrap"><div id="stage"><img id="boardimg" src="a/board.jpg" alt=""><div id="layer"></div></div></div>
+      <div id="playerArea"></div>
+    </section>
+    <aside id="side">
+      <div id="prompt"></div>
+      <div id="players"></div>
+      <div id="logwrap"><div class="h">Game log</div><div id="log"></div></div>
+    </aside>
+  </main>
+  <div id="zoom"></div>
+  <div id="setup" class="modal"></div>
+  <div id="over" class="modal"></div>
+</div>
+<script>
+window.LW_SITE = true;
+window.LW_FIREBASE = { apiKey: "AIzaSyAOUAMjBDhF7koc4KkPlUaSXvBMV0yTi2Y", authDomain: "lightward-34600.firebaseapp.com", projectId: "lightward-34600", storageBucket: "lightward-34600.firebasestorage.app", messagingSenderId: "909512072746", appId: "1:909512072746:web:00801e7888e4dec18c2d53" };
+window.__lwReady = new Promise((r) => { window.__lwResolve = r; });
+window.claude = { use: (n) => window.__lwReady.then((x) => (n === 'db' ? x.db : n === 'user' ? x.user : null)) };
+</script>
+<script src="fb-bundle.js"></script>
+<script src="pack-misc.js"></script>
+<script src="pack-cards.js"></script>
+<script src="pack-tiles.js"></script>
+<script src="sfx.js"></script>
+<script src="music.js"></script>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
