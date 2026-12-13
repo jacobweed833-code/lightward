@@ -354,7 +354,6 @@ H.dealVision = (S, e) => {
   if (!answered(e)) return ask(S, e, 'Setup: choose a Vision and the half to use; it goes in slot A.', opts, { keep: true, offer: e.cards.map((c) => ({ k: 'vision', c })) });
   const [c, h] = take(e); P.vis[0] = { c, h };
   for (const o of e.cards) if (o !== c) S.vdeck.push(o);
-  if (VISIONS[c][1 + h] === 'thirdeye') push(S, { t: 'omenToken', p: e.p, free: true });
 };
 H.omenToken = (S, e) => {
   const P = S.players[e.p];
@@ -978,12 +977,19 @@ H.clean = (S, e) => {
 };
 
 // ---------- Foresee
+// Foresee: each player owns 2 Omen tokens (3 with Third Eye). Either place one you have not placed yet,
+// or move one already on a card, onto a current or future Omen card that does not already hold one of yours.
+function omenTokMax(P) { return 2 + (P.vis.some((v) => v && VISIONS[v.c][1 + v.h] === 'thirdeye') ? 1 : 0); }
 H.foresee = (S, e) => {
   const P = S.players[e.p];
-  const opts = [{ label: 'Don’t move a token', v: null }];
-  P.omenTok.forEach((o, k) => S.omens.forEach((o2, j) => { if (o2 !== o && j + 2 >= S.year) opts.push({ label: `Move your token from ${OMENS[o][1]} to year ${j + 2}: ${OMENS[o2][1]}`, v: [k, o2], target: { k: 'omen', i: j } }); }));
-  if (!answered(e)) return ask(S, e, 'Foresee: move one of your Omen tokens onto any Omen card.', opts);
-  const v = take(e); if (v === null) return; P.omenTok[v[0]] = v[1]; log(S, `${P.name} moves an Omen token to ${OMENS[v[1]][1]}.`, e.p);
+  const opts = [{ label: 'Don’t use Foresee', v: null }];
+  const free = S.omens.map((o, j) => ({ o, j })).filter(({ o, j }) => j + 2 >= S.year && !P.omenTok.includes(o));
+  if (P.omenTok.length < omenTokMax(P)) free.forEach(({ o, j }) => opts.push({ label: `Place a new Omen token on year ${j + 2}: ${OMENS[o][1]}`, v: ['place', o], target: { k: 'omen', i: j } }));
+  P.omenTok.forEach((o, k) => free.forEach(({ o: o2, j }) => opts.push({ label: `Move your token from ${OMENS[o][1]} to year ${j + 2}: ${OMENS[o2][1]}`, v: ['move', k, o2], target: { k: 'omen', i: j } })));
+  if (!answered(e)) return ask(S, e, `Foresee: place a new Omen token (${omenTokMax(P) - P.omenTok.length} left to place) or move one already on a card.`, opts);
+  const v = take(e); if (v === null) return;
+  if (v[0] === 'place') { P.omenTok.push(v[1]); log(S, `${P.name} places an Omen token on ${OMENS[v[1]][1]}.`, e.p); }
+  else { P.omenTok[v[1]] = v[2]; log(S, `${P.name} moves an Omen token to ${OMENS[v[2]][1]}.`, e.p); }
 };
 
 // ---------- the market
@@ -1306,7 +1312,6 @@ H.gainVision = (S, e) => {
   }
   P.vis[s] = { c, h };
   log(S, `${P.name} places ${VISIONS[c][0]} (${VISIONS[c][3 + 2 * h]}) in slot ${'ABC'[s]}.`, e.p);
-  if (VISIONS[c][1 + h] === 'thirdeye') push(S, { t: 'omenToken', p: e.p });
 };
 function bumpVision(S, P, s) {
   const v = P.vis[s]; P.vis[s] = null;
@@ -1314,7 +1319,7 @@ function bumpVision(S, P, s) {
   if (P.vis[s + 1]) bumpVision(S, P, s + 1);
   P.vis[s + 1] = v;
 }
-function visLeave(S, P, v) { S.vdeck.push(v.c); if (VISIONS[v.c][1 + v.h] === 'thirdeye' && P.omenTok.length > 2) P.omenTok.pop(); }
+function visLeave(S, P, v) { S.vdeck.push(v.c); if (VISIONS[v.c][1 + v.h] === 'thirdeye') { const n = 2 + P.vis.filter((w) => w && w !== v && VISIONS[w.c][1 + w.h] === 'thirdeye').length; while (P.omenTok.length > n) P.omenTok.pop(); } }
 
 // ------------------------------------------------------------------ year end
 H.yearEnd = (S) => {
@@ -1625,6 +1630,6 @@ function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
 // ------------------------------------------------------------------ export
 const API = { newGame, run, choose, clone, finalScore, influence, order, tileLabel, cardName, locName, actLabel, rewardLabel, flightRewardLabel, cardValue,
-  MULT, MULT_LABEL, COLOURS, VAN, VAN_NAME, VISIONS, OMENS, CHARS, LINES, PLACE_ORDER, spaceNo, gIdx, BREATH, FLIGHT, ADJ, LIGHTWELL_SPACE, LOCS, hasV, vis, mv, keepsake, handLimit, setScores, levelLabel, rand };
+  MULT, MULT_LABEL, COLOURS, VAN, VAN_NAME, VISIONS, OMENS, CHARS, LINES, PLACE_ORDER, spaceNo, gIdx, BREATH, FLIGHT, ADJ, LIGHTWELL_SPACE, LOCS, hasV, vis, mv, keepsake, handLimit, setScores, levelLabel, rand, omenTokMax };
 if (typeof module !== 'undefined') module.exports = API; else root.LW = API;
 })(typeof window !== 'undefined' ? window : globalThis);

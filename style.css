@@ -78,7 +78,8 @@ button:disabled { opacity: .4; cursor: default; }
 .omen.now { outline: 4px solid var(--gold2); outline-offset: 3px; }
 .omen.past { opacity: .45; }
 .omen .yr { position: absolute; top: -2px; right: 10px; font-family: var(--num); color: var(--dim); font-size: 15px; }
-.omen .toks { position: absolute; right: 8px; bottom: 6px; display: flex; gap: 4px; }
+.omen .toks { position: absolute; left: 6px; right: 6px; bottom: 4px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; }
+.omen .toks .otok { width: 58px; margin-left: -14px; margin-top: -10px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.8)); }
 .tok { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff8; box-shadow: 0 1px 3px #000; }
 .card { position: absolute; border-radius: 8px; box-shadow: 0 3px 10px #000; }
 .badge { position: absolute; font-family: var(--num); font-size: 26px; color: #fff; text-shadow: 0 0 6px #000, 0 0 3px #000; }
@@ -242,3 +243,6 @@ button:disabled { opacity: .4; cursor: default; }
 .mat .handrow img { height: 100px; }
 .mat .handrow.done img { height: 60px; }
 .mat .pboard { overflow: visible; }
+
+.nest .eyes img.eye { height: 18px; width: auto; margin-right: -4px; }
+.nest .eyes .eon { margin-left: 8px; font-size: 14px; color: var(--dim); }

@@ -191,7 +191,7 @@ function renderBoard() {
     if (S.year === i + 2) d.classList.add('now'); if (S.year > i + 2) d.classList.add('past');
     d.innerHTML = `<div class="yr">YEAR ${i + 2}</div><div class="k">${O[2] === 'boon' ? 'Boon' : 'Bane'}</div><div class="n">${O[1]}</div><div class="x">${O[3]}</div>`;
     const toks = el('div', 'toks');
-    S.players.forEach((P, p) => P.omenTok.forEach((t) => { if (t === o) toks.appendChild(Object.assign(el('div', 'tok'), { title: P.name })).style.background = P.colour; }));
+    S.players.forEach((P, p) => P.omenTok.forEach((t, k) => { if (t !== o) return; const im = el('img', 'otok'); im.src = A(`a/pc/omen_${P.key}.png`); im.title = `${P.name}’s Omen token`; im.dataset.k = `omen-${p}-${k}`; im.dataset.snd = 'place'; toks.appendChild(im); }));
     d.appendChild(toks); add(d);
   });
   // Vellumhang
@@ -731,7 +731,7 @@ function buildMat(p, body) {
   const nest = el('div', 'nest');
   nest.innerHTML = `<span class="lbl">Nest</span><span>${ic('Glims')}${P.res.glims}</span><span>${ic('Wax')}${P.res.wax}</span>${LW.COLOURS.map((c) => `<span>${ic(VAN_ICON[c])}${P.res[c]}</span>`).join('')}
     <span>${ic('Greywing')}${P.gw}</span><span title="Greywings still in the general supply">(${P.gwGen} to recruit)</span><span>${ic('Lantern')}${P.lanterns} left</span>
-    <span title="Omen tokens">${ic('Foresee')}${P.omenTok.map((o) => `year ${S.omens.indexOf(o) + 2}`).join(', ')}</span><span>bag ${P.bag.length}</span>${P.patron.length ? `<span>${ic('Patronage')}${P.patron.map((c) => DATA.cards[c].name).join(', ')}</span>` : ''}`;
+    <span class="eyes" title="Omen tokens: ${P.omenTok.length ? 'on ' + P.omenTok.map((o) => `year ${S.omens.indexOf(o) + 2}`).join(' and ') : 'none placed'}${LW.omenTokMax(P) - P.omenTok.length ? `; ${LW.omenTokMax(P) - P.omenTok.length} not yet placed` : ''}">${'<img class="eye" src="' + A(`a/pc/omen_${P.key}.png`) + '">'.repeat(Math.max(0, LW.omenTokMax(P) - P.omenTok.length))}${P.omenTok.length ? `<span class="eon">on yr ${P.omenTok.map((o) => S.omens.indexOf(o) + 2).join(', ')}</span>` : ''}</span><span>bag ${P.bag.length}</span>${P.patron.length ? `<span>${ic('Patronage')}${P.patron.map((c) => DATA.cards[c].name).join(', ')}</span>` : ''}`;
   bindHot(nest, 'nest');
   nc.appendChild(nest);
   nc.appendChild(el('div', 'lbl', `Tribute cards in hand (${P.hand.length}/${LW.handLimit(P)})`));
