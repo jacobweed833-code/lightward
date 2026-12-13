@@ -473,9 +473,10 @@ H.track = (S, e) => {
   if (e.c === 'rose') return push(S, { t: 'wager', p: e.p });
   if (e.c === 'ivory') return push(S, { t: 'pardons', p: e.p });
   if (e.c === 'teal') {
-    const seq = [{ t: 'spectacleLantern', p: e.p }];
+    // each level adds to the last, resolved in order: deploy 3 (4), gain 2 Greywings (6), a Lantern anywhere (8)
+    const seq = [{ t: 'deploy', p: e.p, n: 3 + (hasV(P, 'crowd') ? 1 : 0), src: 'nest', why: 'Public Spectacle' }];
     if (m >= 6) seq.push({ t: 'fn', fn: 'gainGw', p: e.p, n: 2 });
-    if (m >= 8) seq.push({ t: 'deploy', p: e.p, n: 3 + (hasV(P, 'crowd') ? 1 : 0), src: 'nest', why: 'Public Spectacle' });
+    if (m >= 8) seq.push({ t: 'spectacleLantern', p: e.p });
     return pushSeq(S, seq);
   }
   if (e.c === 'violet') return push(S, { t: 'masquerade', p: e.p, left: hasV(P, 'maskedball') ? 2 : 1, used: [] });
@@ -542,8 +543,8 @@ H.spectacleLantern = (S, e) => {
   const P = S.players[e.p];
   if (P.lanterns <= 0) return;
   const opts = [{ label: 'No Lantern', v: -1 }];
-  S.locs.forEach((L, i) => { if (L.lantern === null && mostInfluence(S, e.p, i)) opts.push({ label: `Place a Lantern at ${locName(S, i)}`, v: i, target: { k: 'loc', i } }); });
-  if (!answered(e)) return ask(S, e, 'Public Spectacle: place a Lantern where you have the most influence.', opts);
+  S.locs.forEach((L, i) => { if (L.lantern === null) opts.push({ label: `Place a Lantern at ${locName(S, i)}`, v: i, target: { k: 'loc', i } }); });
+  if (!answered(e)) return ask(S, e, 'Public Spectacle: place a Lantern in any location without one.', opts);
   const i = take(e); if (i === null || i < 0) return; placeLantern(S, e.p, i);
 };
 function mostInfluence(S, p, i) {
