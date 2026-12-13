@@ -473,10 +473,9 @@ H.track = (S, e) => {
   if (e.c === 'rose') return push(S, { t: 'wager', p: e.p });
   if (e.c === 'ivory') return push(S, { t: 'pardons', p: e.p });
   if (e.c === 'teal') {
-    const seq = [];
+    const seq = [{ t: 'spectacleLantern', p: e.p }];
     if (m >= 6) seq.push({ t: 'fn', fn: 'gainGw', p: e.p, n: 2 });
-    seq.push({ t: 'deploy', p: e.p, n: 3 + (hasV(P, 'crowd') ? 1 : 0), src: 'nest', why: 'Public Spectacle' });
-    if (m >= 8) seq.push({ t: 'spectacleLantern', p: e.p });
+    if (m >= 8) seq.push({ t: 'deploy', p: e.p, n: 3 + (hasV(P, 'crowd') ? 1 : 0), src: 'nest', why: 'Public Spectacle' });
     return pushSeq(S, seq);
   }
   if (e.c === 'violet') return push(S, { t: 'masquerade', p: e.p, left: hasV(P, 'maskedball') ? 2 : 1, used: [] });
@@ -493,18 +492,18 @@ H.wager = (S, e) => {
     if (!answered(e)) return ask(S, e, `Fortune’s Wager: bet up to ${max} glims. Roll 2 dice: ${hasV(P, 'luck') ? '6' : '7'} or more doubles your bet.`, opts, { kind: 'number' });
     e.bet = take(e); e.st = 1; if (!e.bet) return;
     e.d = [1 + rint(S, 6), 1 + rint(S, 6)]; log(S, `${P.name} bets ${e.bet} glims and rolls ${e.d[0]} and ${e.d[1]}.`, e.p);
-    fx(S, { k: 'roll', p: e.p, d: e.d.slice(), bet: e.bet, need: hasV(P, 'luck') ? 6 : 7, plus: m >= 8 ? 1 : 0 });
+    fx(S, { k: 'roll', p: e.p, d: e.d.slice(), bet: e.bet, need: hasV(P, 'luck') ? 6 : 7, plus: m >= 6 ? 1 : 0 });
   }
   const need = hasV(P, 'luck') ? 6 : 7;
   if (e.st === 1) {
     e.st = 2;
-    if (m >= 6 && e.d[0] + e.d[1] + (m >= 8 ? 1 : 0) < need) {
+    if (m >= 8 && e.d[0] + e.d[1] + 1 < need) {
       const opts = [{ label: 'Keep the roll', v: -1 }, { label: `Re-roll the ${e.d[0]}`, v: 0 }, { label: `Re-roll the ${e.d[1]}`, v: 1 }];
-      if (!answered(e)) { e.st = 1; return ask(S, e, `You rolled ${e.d[0]} + ${e.d[1]}${m >= 8 ? ' (+1)' : ''}. Re-roll one die?`, opts, { keep: true }); }
+      if (!answered(e)) { e.st = 1; return ask(S, e, `You rolled ${e.d[0]} + ${e.d[1]} (+1). Re-roll one die?`, opts, { keep: true }); }
       const r = take(e); if (r >= 0) { e.d[r] = 1 + rint(S, 6); log(S, `${P.name} re-rolls: ${e.d[0]} and ${e.d[1]}.`, e.p); fx(S, { k: 'reroll', p: e.p, d: e.d.slice(), which: r }); }
     }
   }
-  const tot = e.d[0] + e.d[1] + (m >= 8 ? 1 : 0);
+  const tot = e.d[0] + e.d[1] + (m >= 6 ? 1 : 0);
   fx(S, { k: 'result', p: e.p, d: e.d.slice(), tot, need, bet: e.bet, win: tot >= need });
   if (tot >= need) { P.res.glims += e.bet; log(S, `${P.name} wins ${e.bet} glims (total ${tot}).`, e.p); }
   else { P.res.glims -= e.bet; log(S, `${P.name} loses ${e.bet} glims (total ${tot}).`, e.p); }
