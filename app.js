@@ -650,7 +650,7 @@ function renderPlayerArea() {
 // ---- player boards laid out on the table beside the main board, at true scale (a 9-inch board = 900 stage px)
 let tableMode = true; try { tableMode = localStorage.getItem('lightward-table') !== '0'; } catch (e) {}
 let TABLE = null;            // stage extent including the mats
-const MAT_W = 480, MAT_H = 640, MAT_GAP = 50;
+const MAT_W = 480, MAT_H = 500, MAT_GAP = 50;
 function matOrder() {
   const n = S.players.length; const all = [...Array(n).keys()];
   const first = all.filter((p) => isMine(p)); const rest = all.filter((p) => !isMine(p));
@@ -773,9 +773,7 @@ function buildMat(p, body) {
     bindHot(d, 'g' + g);
     pb.appendChild(d);
   }
-  if (tableMode && body.classList.contains('mbody')) {
-    const col = el('div', 'bcol'); col.appendChild(buildArch(p, bindHot)); col.appendChild(pb); body.appendChild(col);
-  } else body.appendChild(pb);
+  body.appendChild(pb);
   // nest, hand, completed
   const nc = el('div', 'nestcol');
   const nest = el('div', 'nest');
@@ -783,7 +781,7 @@ function buildMat(p, body) {
     <span>${ic('Greywing')}${P.gw}</span><span title="Greywings still in the general supply">(${P.gwGen} to recruit)</span><span>${ic('Lantern')}${P.lanterns} left</span>
     <span class="eyes" title="Omen tokens: ${P.omenTok.length ? 'on ' + P.omenTok.map((o) => `year ${S.omens.indexOf(o) + 2}`).join(' and ') : 'none placed'}${LW.omenTokMax(P) - P.omenTok.length ? `; ${LW.omenTokMax(P) - P.omenTok.length} not yet placed` : ''}">${'<img class="eye" src="' + A(`a/pc/omen_${P.key}.png`) + '">'.repeat(Math.max(0, LW.omenTokMax(P) - P.omenTok.length))}${P.omenTok.length ? `<span class="eon">on yr ${P.omenTok.map((o) => S.omens.indexOf(o) + 2).join(', ')}</span>` : ''}</span><span>bag ${P.bag.length}</span>${P.patron.length ? `<span>${ic('Patronage')}${P.patron.map((c) => DATA.cards[c].name).join(', ')}</span>` : ''}`;
   bindHot(nest, 'nest');
-  if (!(tableMode && body.classList.contains('mbody'))) nc.appendChild(nest);
+  nc.appendChild(nest);
   nc.appendChild(el('div', 'lbl', `Tribute cards in hand (${P.hand.length}/${LW.handLimit(P)})`));
   const hand = el('div', 'handrow');
   const showHand = NET ? (isMine(p) || S.over) : (!P.ai || S.over || S.players.every((Q) => Q.ai));

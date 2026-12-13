@@ -234,7 +234,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 /* player boards on the table */
 #mats { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.mat { position: absolute; width: 480px; height: 640px; overflow: hidden; transform-origin: 0 0; background: linear-gradient(#1d150f, #120c08); border: 1px solid #4a3828; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.7); padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; cursor: default; }
+.mat { position: absolute; width: 480px; height: 500px; overflow: hidden; transform-origin: 0 0; background: linear-gradient(#1d150f, #120c08); border: 1px solid #4a3828; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.7); padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; cursor: default; }
 .mat.active { border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc), 0 0 28px color-mix(in srgb, var(--pc) 60%, transparent), 0 10px 40px rgba(0,0,0,.7); }
 .mat .mhead { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--sc); font-size: 20px; font-weight: 600; }
 .mat .mhead .who { font-size: 14px; color: var(--dim); }
@@ -250,7 +250,6 @@ button:disabled { opacity: .4; cursor: default; }
 
 /* the arch nest above each player board */
 .mat .mbody { flex-wrap: wrap; column-gap: 0; }
-.mat .vslots { margin-top: 206px; }
 .bcol { display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2; }
 .arch { position: relative; width: 405px; height: 202.5px; }
 .arch img.abg { width: 405px; height: 202.5px; display: block; }
