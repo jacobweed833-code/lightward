@@ -271,3 +271,93 @@ button:disabled { opacity: .4; cursor: default; }
 #handdock .hdrow img:hover { transform: translateY(-14px) scale(1.9); z-index: 99 !important; margin-right: 10px; }
 #handdock .hdrow img.comm { outline: 3px solid var(--ember); }
 #handdock .hdrow img.hotp { outline: 3px solid #ffd27a; box-shadow: 0 0 18px #ffd27a, 0 6px 18px rgba(0,0,0,.85); cursor: pointer; }
+
+/* ===================================================================== THEME: woven silk, lacquer plates, moth wings
+   Every frame here is the board's own art (wing plates, lacquer slabs, seals) drawn by uikit/kit.py. */
+html, body { background: #0b0806 url(a/ui/silk.png); }
+#top { height: 60px; gap: 10px; padding: 0 16px; position: relative; z-index: 50;
+  background: linear-gradient(rgba(30,21,14,.92), rgba(14,10,7,.96)), url(a/ui/silk.png); border-bottom: 0;
+  box-shadow: 0 1px 0 #6b5030, 0 2px 0 rgba(242,207,134,.25), 0 8px 24px rgba(0,0,0,.6); }
+#top::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg); background: #d9ae5f; box-shadow: 0 0 8px rgba(255,190,90,.7); }
+.brand { display: flex; align-items: center; gap: 2px; }
+.brand img { height: 34px; filter: drop-shadow(0 2px 3px #000); }
+.brand span { font-family: var(--num); font-size: 24px; letter-spacing: .22em; padding: 0 6px 0 10px;
+  background: linear-gradient(#fff1c8, #e9b75c 55%, #a86f22); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 8px rgba(255,170,70,.45)); }
+#status { font-size: 16px; margin-left: 6px; }
+.sep { width: 1px; height: 30px; background: linear-gradient(transparent, #8a6a3c, transparent); margin: 0 2px; }
+/* seals: round lacquer buttons with engraved icons */
+button.seal, label.seal { background: none; border: 0; padding: 0; width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: inline-flex; }
+.seal img { width: 38px; height: 38px; transition: filter .15s, transform .15s; }
+.seal:hover img { filter: brightness(1.3) drop-shadow(0 0 6px rgba(255,200,110,.8)); transform: scale(1.06); }
+.seal.off img { opacity: .45; filter: grayscale(.6); }
+label.tog input { display: none; }
+label.tog img { opacity: .45; filter: grayscale(.7); }
+label.tog:has(input:checked) img { opacity: 1; filter: drop-shadow(0 0 7px rgba(255,200,110,.75)); }
+/* slabs: lacquer buttons with stitching and rivets */
+button, .dialog .go, #prompt .opt, #offerbox .obtns .opt { border-style: solid; border-width: 10px 14px; border-image: url(a/ui/btn.png) 14 18 fill / 10px 14px; background: none; border-radius: 0; color: var(--cream); padding: 2px 4px; }
+button:hover, .dialog .go:hover, #prompt .opt:hover, #prompt .opt.hl, #offerbox .obtns .opt:hover { border-image-source: url(a/ui/btn_hot.png); color: #fff3d8; }
+button.slab { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; padding: 0 2px; }
+button.slab img { width: 26px; height: 26px; margin: -6px 0 -6px -8px; }
+button.seal, button.pip, .pchoice .kb, .ptabs button { border: 0; border-image: none; }
+/* AI speed: three pips */
+.speedctl { display: flex; align-items: center; gap: 4px; }
+.speedctl .cl { font-family: var(--sc); color: var(--dim); font-size: 14px; margin-right: 2px; }
+.speedctl select { display: none; }
+button.pip { background: rgba(10,7,5,.6); border: 1px solid #5a4430; border-radius: 12px; color: #6b5a44; font-size: 8px; letter-spacing: 1px; padding: 4px 7px; line-height: 1; }
+button.pip.on { color: #ffd98a; border-color: var(--gold); box-shadow: 0 0 8px rgba(255,190,90,.45); }
+/* volume threads with an ember thumb */
+input.thread { -webkit-appearance: none; appearance: none; width: 64px; height: 14px; background: transparent; margin: 0 4px 0 -2px; }
+input.thread::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, #f2cf86, #6b5030); border-radius: 1px; }
+input.thread::-moz-range-track { height: 2px; background: linear-gradient(90deg, #f2cf86, #6b5030); }
+input.thread::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff3cf, #f0a040 60%, #8a3a10); box-shadow: 0 0 8px rgba(255,160,60,.8); }
+input.thread::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff3cf, #f0a040 60%, #8a3a10); box-shadow: 0 0 8px rgba(255,160,60,.8); }
+/* the side: a woven codex */
+#side { width: 392px; background: linear-gradient(rgba(16,11,8,.86), rgba(10,7,5,.94)), url(a/ui/silk.png); border-left: 0; box-shadow: -1px 0 0 #6b5030, -2px 0 0 rgba(242,207,134,.18), -10px 0 30px rgba(0,0,0,.6); padding: 6px 6px 0; gap: 4px; }
+#prompt { border-style: solid; border-width: 26px 28px; border-image: url(a/ui/plate.png) 74 fill / 26px 28px; padding: 0 2px 2px; margin: 0; max-height: 54vh; }
+#prompt .q { font-size: 20px; }
+#prompt .opts { gap: 3px; }
+#prompt .opt { font-size: 16px; text-align: left; padding: 1px 2px; line-height: 1.22; }
+#prompt .opt.skip { color: var(--dim); }
+#prompt .stage { background: none; border-left: 0; border-bottom: 1px solid rgba(217,174,95,.3); border-radius: 0; padding: 0 0 6px; margin-bottom: 6px; }
+#players { border-bottom: 0; padding: 2px 0; gap: 2px; }
+.pcard { border-style: solid; border-width: 18px 20px; border-image-source: url(a/ui/plate.png); border-image-slice: 74 fill; border-image-width: 18px 20px; border-radius: 0; background: none; padding: 0 2px; }
+.pcard.turn { box-shadow: none; filter: drop-shadow(0 0 8px rgba(255,200,110,.55)); }
+.pcard.sel { border-color: transparent; }
+#logwrap { margin: 0 2px; }
+#logwrap .h { font-family: var(--sc); color: var(--gold2); text-align: center; letter-spacing: .12em; padding: 6px 0 4px; background: linear-gradient(90deg, transparent, rgba(217,174,95,.35), transparent) bottom / 100% 1px no-repeat; }
+#log { font-size: 15px; padding: 4px 8px 10px; }
+#log div.yr { text-align: center; font-size: 18px; margin: 10px 0 4px; }
+#log div.ph { text-align: center; }
+/* table and mats */
+#boardwrap { background: radial-gradient(ellipse at 50% 45%, rgba(48,32,20,.7), rgba(8,6,4,.95) 75%), url(a/ui/silk.png); }
+.mat { width: 524px !important; height: 540px !important; border-style: solid; border-width: 22px 22px; border-image-slice: 74 fill; border-image-width: 22px 22px; border-radius: 0; background: none; box-shadow: none; padding: 0; }
+.mat.active { box-shadow: none; border-color: transparent; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--pc) 70%, transparent)); }
+/* dialogs: a wing plate */
+.modal { background: radial-gradient(ellipse at center, rgba(20,13,9,.55), rgba(5,3,2,.92)); backdrop-filter: blur(3px); }
+.dialog { border-style: solid; border-width: 44px 48px; border-image: url(a/ui/plate.png) 74 fill / 44px 48px; background: none; box-shadow: none; border-radius: 0; filter: drop-shadow(0 20px 50px #000); padding: 0 6px 6px; }
+.dialog.wide { max-width: 1180px; }
+.dtitle { display: flex; align-items: center; justify-content: center; gap: 0; }
+.dtitle img { height: 58px; }
+.dtitle h1 { margin: 0 14px; font-size: 40px; background: linear-gradient(#fff1c8, #e9b75c 55%, #a86f22); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 0 12px rgba(255,170,70,.45)); }
+.dialog h2 { font-style: italic; font-family: var(--serif); text-transform: none; font-size: 21px; color: var(--dim); }
+.dialog .go { font-size: 20px; padding: 0 14px; }
+.dialog .go.alt { border-image-source: url(a/ui/btn_opt.png); font-size: 16px; color: var(--dim); }
+/* portrait seat picker */
+.seatrow { display: flex; gap: 16px; justify-content: center; margin: 6px 0 4px; }
+.pchoice { width: 190px; display: flex; flex-direction: column; align-items: center; transition: filter .2s, opacity .2s, transform .2s; }
+.pchoice .pimg { width: 190px; height: 266px; background-size: cover; background-position: center; border-radius: 8px; cursor: pointer;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pc) 70%, #000), 0 0 0 3px rgba(0,0,0,.7), 0 0 24px color-mix(in srgb, var(--pc) 45%, transparent), 0 10px 24px #000; }
+.pchoice:hover { transform: translateY(-4px); }
+.pchoice.off { opacity: .42; filter: grayscale(.85); }
+.pchoice.off:hover { opacity: .7; }
+.pchoice .pnm { font-family: var(--sc); font-size: 22px; font-weight: 600; color: color-mix(in srgb, var(--pc) 60%, #f3e8cf); margin: 8px 0 4px; text-shadow: 0 1px 3px #000; }
+.pchoice .pk { display: flex; flex-wrap: nowrap; justify-content: center; gap: 3px; }
+.pchoice .kb { background: rgba(10,7,5,.7); border: 1px solid #4a3828; border-radius: 12px; font-size: 12.5px; padding: 2px 6px; white-space: nowrap; color: var(--dim); }
+.pchoice .kb.on { color: #1a120b; background: linear-gradient(#f6dc9c, #c9973f); border-color: #f2cf86; font-weight: 600; }
+.pchoice .kb:hover { border-color: var(--gold); }
+/* overlays share the plate */
+#offerbox.on, #dicebox { border-style: solid; border-width: 40px 44px; border-image: url(a/ui/plate.png) 74 fill / 40px 44px; background: none; border-radius: 0; box-shadow: none; filter: drop-shadow(0 16px 40px #000); }
+#offerbox.on.min { border-width: 22px 26px; border-image-width: 22px 26px; }
+#handdock .hdlab { font-size: 16px; }
+#flash { border-style: solid; border-width: 22px 26px; border-image: url(a/ui/plate.png) 74 fill / 22px 26px; background: none; border-radius: 0; padding: 0 4px; }

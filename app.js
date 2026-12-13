@@ -90,24 +90,31 @@ function save() { if (NET) return; try { localStorage.setItem(SAVE_KEY, JSON.str
 function load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); if (d && d.S && !d.S.over) { S = d.S; hist = d.hist || []; fxSeen = S.fxSeq || 0; resetDiff(); return true; } } catch (e) {} return false; }
 
 // ------------------------------------------------------------------ setup dialog
+const SEAT_KINDS = [['off', 'Empty'], ['human', 'You'], ['standard', 'AI'], ['hard', 'Hard AI']];
+function seatPicker(defaults, kinds) {
+  const row = el('div', 'seatrow');
+  LW.CHARS.forEach((ch, i) => {
+    const card = el('div', 'pchoice'); card.dataset.v = defaults[i];
+    card.style.setProperty('--pc', ch.colour);
+    card.innerHTML = `<div class="pimg" style="background-image:url(${A(`a/ui/pr_${ch.key}.jpg`)})"></div><div class="pnm">${ch.name}</div><div class="pk"></div>`;
+    const pk = card.querySelector('.pk');
+    const sync = () => { card.classList.toggle('off', card.dataset.v === 'off'); pk.innerHTML = ''; kinds.forEach(([v, lab]) => { const b = el('button', 'kb' + (card.dataset.v === v ? ' on' : ''), lab); b.onclick = (e) => { e.stopPropagation(); card.dataset.v = v; sync(); }; pk.appendChild(b); }); };
+    card.querySelector('.pimg').onclick = () => { const order = kinds.map((k) => k[0]); card.dataset.v = order[(order.indexOf(card.dataset.v) + 1) % order.length]; sync(); };
+    sync(); row.appendChild(card);
+  });
+  return row;
+}
 function showSetup() {
   const m = $('#setup'); m.innerHTML = ''; m.classList.add('on');
-  const d = el('div', 'dialog');
-  d.innerHTML = '<h1>LIGHTWARD</h1><h2>Choose the preachers at the table</h2>';
-  const seats = [{ on: true, who: 'human' }, { on: true, who: 'standard' }, { on: true, who: 'standard' }, { on: false, who: 'hard' }, { on: false, who: 'hard' }];
-  LW.CHARS.forEach((ch, i) => {
-    const r = el('div', 'seat');
-    r.innerHTML = `<input type="checkbox" ${seats[i].on ? 'checked' : ''} ${i < 1 ? '' : ''}><img src="${A(`a/pc/preacher_${ch.key}.png`)}"><span class="nm" style="color:${ch.colour === '#6b6e76' ? '#b8bcc6' : ch.colour}">${ch.full}</span>
-      <select><option value="human">You</option><option value="standard">AI · standard</option><option value="hard">AI · hard</option></select>`;
-    r.querySelector('select').value = seats[i].who;
-    d.appendChild(r);
-  });
+  const d = el('div', 'dialog wide');
+  d.innerHTML = '<div class="dtitle"><img src="' + A('a/ui/wingL.png') + '"><h1>LIGHTWARD</h1><img src="' + A('a/ui/wingR.png') + '"></div><h2>Who gathers at the Bonfire?</h2>';
+  const row = seatPicker(['human', 'standard', 'standard', 'off', 'off'], SEAT_KINDS); d.appendChild(row);
   const go = el('button', 'go', 'Begin'); d.appendChild(go);
   d.appendChild(el('div', 'note', '2 to 5 preachers. Any mix of people and AI; people take turns at this screen.'));
   const on = el('button', 'go alt', 'Play online with friends…'); on.onclick = () => showOnline(); d.appendChild(on);
   go.onclick = () => {
     const ps = [];
-    d.querySelectorAll('.seat').forEach((r, i) => { if (r.querySelector('input').checked) { const w = r.querySelector('select').value; ps.push({ char: i, ai: w === 'human' ? null : w }); } });
+    row.querySelectorAll('.pchoice').forEach((c, i) => { const w = c.dataset.v; if (w !== 'off') ps.push({ char: i, ai: w === 'human' ? null : w }); });
     if (ps.length < 2) { alertMsg('Choose at least 2 preachers.'); return; }
     m.classList.remove('on');
     netLeave();
@@ -623,6 +630,7 @@ function renderPlayers() {
     const f = proj[p]; const lead = f.total === best && proj.filter((g) => g.total === best).length < S.players.length;
     const projHTML = `<div class="proj${lead ? ' lead' : ''}" title="${S.over ? 'Final score' : 'Score if the game ended now'}: ${f.favour} Favour${f.lanterns ? ` (incl. ${f.lanterns} for Lanterns)` : ''} + ${f.tribute} Tribute${f.sets ? ` (incl. ${f.sets} for card sets)` : ''}${f.commissions ? `, −${f.commissions} unfinished Commissions` : ''}. Your ${f.halved === 'favour' ? 'Favour' : 'Tribute'} pile is the higher one, so it is halved.">${lead ? '♛ ' : ''}${S.over ? 'Final' : 'If it ended now'} <b>${f.total}</b><span class="pb">${f.favour} + ${f.tribute}</span></div>`;
     const d = el('div', 'pcard' + (p === viewP ? ' sel' : '') + (S.pending && S.pending.p === p ? ' turn' : ''));
+    d.style.borderImageSource = `url(${A(`a/ui/plate_${P.key}.png`)})`;
     const lan = S.locs.filter((x) => x.lantern === p).length;
     const onb = S.locs.reduce((a, x) => a + x.gw[p], 0);
     d.innerHTML = `<div class="nm"><span class="sw" style="background:${P.colour}"></span><span style="color:${col(p)}">${P.name}</span><span class="ai">${P.ai ? 'AI · ' + P.ai : NET ? (NET.mine(p) ? 'you' : esc(NET.who(p))) : 'you'}</span>${S.first === p ? `<span class="fp" title="First Player">${ic('First Player token')}</span>` : ''}</div>
@@ -650,7 +658,7 @@ function renderPlayerArea() {
 // ---- player boards laid out on the table beside the main board, at true scale (a 9-inch board = 900 stage px)
 let tableMode = true; try { tableMode = localStorage.getItem('lightward-table') !== '0'; } catch (e) {}
 let TABLE = null;            // stage extent including the mats
-const MAT_W = 480, MAT_H = 500, MAT_GAP = 50;
+const MAT_W = 524, MAT_H = 540, MAT_GAP = 40;
 function matOrder() {
   const n = S.players.length; const all = [...Array(n).keys()];
   const first = all.filter((p) => isMine(p)); const rest = all.filter((p) => !isMine(p));
@@ -667,6 +675,7 @@ function renderMats() {
   if (prevK !== k) requestAnimationFrame(fitBoard);
   const place = (list, x) => list.forEach((p, i) => {
     const m = el('div', 'mat' + (S.pending && S.pending.p === p && !S.over ? ' active' : '') + (isMine(p) ? ' mine' : ''));
+    m.style.borderImageSource = `url(${A(`a/ui/plate_${S.players[p].key}.png`)})`;
     m.dataset.p = p; m.style.left = x + 'px'; m.style.top = (i * (h + MAT_GAP)) + 'px'; m.style.transform = `scale(${k})`;
     m.style.setProperty('--pc', S.players[p].colour);
     const P = S.players[p];
@@ -883,22 +892,15 @@ async function showOnline() {
   } catch (e) { list.innerHTML = '<div class="note">Could not read the tables.</div>'; }
 }
 function showCreate() {
-  const d = dlg('New table', 'Choose who sits where');
-  const kinds = ['me', 'player', 'player', 'ai', 'off'];
-  LW.CHARS.forEach((ch, i) => {
-    const r = el('div', 'seat');
-    r.innerHTML = `<img src="${A(`a/pc/preacher_${ch.key}.png`)}"><span class="nm" style="color:${ch.colour === '#6b6e76' ? '#b8bcc6' : ch.colour}">${ch.full}</span>
-      <select><option value="off">Empty</option><option value="me">You</option><option value="player">A friend</option><option value="standard">AI · standard</option><option value="hard">AI · hard</option></select>`;
-    r.querySelector('select').value = kinds[i] === 'ai' ? 'standard' : kinds[i];
-    d.appendChild(r);
-  });
+  const d = dlg('New table', 'Choose who sits where'); d.classList.add('wide');
+  const row = seatPicker(['me', 'player', 'player', 'standard', 'off'], [['off', 'Empty'], ['me', 'You'], ['player', 'Friend'], ['standard', 'AI'], ['hard', 'Hard AI']]); d.appendChild(row);
   const go = el('button', 'go', 'Open the table'); d.appendChild(go);
   const note = el('div', 'note', 'Friends pick a seat when they open the game. You start when everyone is in.'); d.appendChild(note);
   const back = el('button', 'go alt', '← Back'); back.onclick = showOnline; d.appendChild(back);
   go.onclick = async () => {
     const [db, , me] = await netApis();
     const seats = [];
-    d.querySelectorAll('.seat').forEach((r, i) => { const v = r.querySelector('select').value; if (v === 'off') return; seats.push(v === 'me' ? { char: i, kind: 'player', uid: me } : v === 'player' ? { char: i, kind: 'player', uid: null } : { char: i, kind: 'ai', ai: v, uid: null }); });
+    row.querySelectorAll('.pchoice').forEach((r, i) => { const v = r.dataset.v; if (v === 'off') return; seats.push(v === 'me' ? { char: i, kind: 'player', uid: me } : v === 'player' ? { char: i, kind: 'player', uid: null } : { char: i, kind: 'ai', ai: v, uid: null }); });
     if (seats.length < 2) { note.textContent = 'Choose at least 2 preachers.'; return; }
     if (seats.filter((t) => t.uid === me).length > 1) { note.textContent = 'Sit in one seat yourself.'; return; }
     const id = code();
@@ -1024,16 +1026,19 @@ function flashMsg(t) { let b = $('#flash'); if (!b) { b = el('div'); b.id = 'fla
 
 // ------------------------------------------------------------------ boot
 $('#btnUndo').onclick = undo;
+{ const sel = $('#speed'); const pips = document.querySelectorAll('.speedctl .pip'); const sync = () => pips.forEach((b) => b.classList.toggle('on', b.dataset.v === sel.value));
+  try { const v = localStorage.getItem('lightward-speed'); if (v) sel.value = v; } catch (e) {}
+  pips.forEach((b) => { b.onclick = () => { sel.value = b.dataset.v; try { localStorage.setItem('lightward-speed', sel.value); } catch (e) {} sync(); }; }); sync(); }
 $('#log').addEventListener('wheel', () => { const b = $('#log'); b.dataset.manual = (b.scrollTop + b.clientHeight < b.scrollHeight - 40) ? '1' : ''; });
 $('#btnNew').onclick = () => { gen++; showSetup(); };
 $('#btnZoomFit').onclick = () => smoothFit();
 $('#btnMine').onclick = () => { if (!S) return; if (!tableMode) { smoothFit(); return; } const p = matOrder()[0]; focusMat(p); };
 { const t = $('#tableMode'); t.checked = tableMode; t.onchange = () => { tableMode = t.checked; try { localStorage.setItem('lightward-table', tableMode ? '1' : '0'); } catch (e) {} resetDiff(); if (S) render(); requestAnimationFrame(fitBoard); }; }
 { const b = $('#btnSound'), v = $('#vol'), fo = $('#follow');
-  const upd = () => { b.textContent = SFX.muted ? '🔇 Off' : '🔊 On'; b.title = SFX.muted ? 'Sound effects are off: click to turn them on' : 'Sound effects are on: click to turn them off'; };
+  const upd = () => { b.querySelector('img').src = A(SFX.muted ? 'a/ui/s_soundx.png' : 'a/ui/s_sound.png'); b.classList.toggle('off', SFX.muted); b.title = SFX.muted ? 'Sound effects are off: click to turn them on' : 'Sound effects are on: click to turn them off'; };
   b.onclick = () => { SFX.setMuted(!SFX.muted); upd(); if (!SFX.muted) SFX.play('place'); }; v.value = SFX.vol; v.oninput = () => SFX.setVol(+v.value); v.onchange = () => SFX.play('place'); upd();
   const mb = $('#btnMusic'), mv = $('#mvol');
-  const mupd = () => { mb.classList.toggle('off', MUSIC.muted); mb.textContent = MUSIC.muted ? '♫ Off' : '♫ On'; mb.title = MUSIC.muted ? 'Music is off: click to turn it on' : 'Music is on: click to turn it off'; };
+  const mupd = () => { mb.classList.toggle('off', MUSIC.muted); mb.querySelector('img').src = A(MUSIC.muted ? 'a/ui/s_mute.png' : 'a/ui/s_music.png'); mb.title = MUSIC.muted ? 'Music is off: click to turn it on' : 'Music is on: click to turn it off'; };
   mb.onclick = () => { if (MUSIC.muted || !MUSIC.started) MUSIC.start(); else MUSIC.setMuted(true); mupd(); }; mv.value = MUSIC.vol; mv.oninput = () => { MUSIC.setVol(+mv.value); if (!MUSIC.started || MUSIC.muted) { MUSIC.start(); mupd(); } }; mupd();
   fo.checked = follow; fo.onchange = () => { follow = fo.checked; try { localStorage.setItem('lightward-follow', follow ? '1' : '0'); } catch (e) {} }; }
 setTimeout(() => {
