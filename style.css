@@ -229,3 +229,16 @@ button:disabled { opacity: .4; cursor: default; }
 
 .namerow { margin: 4px 0 10px; font-size: 18px; color: var(--cream); text-align: center; }
 .namerow input { font: inherit; margin-left: 8px; padding: 4px 10px; background: #1a130d; color: var(--cream); border: 1px solid var(--gold); border-radius: 6px; width: 220px; }
+
+/* player boards on the table */
+#mats { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.mat { position: absolute; width: 500px; height: 500px; overflow: hidden; transform-origin: 0 0; background: linear-gradient(#1d150f, #120c08); border: 1px solid #4a3828; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.7); padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; cursor: default; }
+.mat.active { border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc), 0 0 28px color-mix(in srgb, var(--pc) 60%, transparent), 0 10px 40px rgba(0,0,0,.7); }
+.mat .mhead { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--sc); font-size: 20px; font-weight: 600; }
+.mat .mhead .who { font-size: 14px; color: var(--dim); }
+.mat .mbody { display: flex; flex-wrap: wrap; gap: 8px 12px; align-content: flex-start; }
+.mat .mbody .nestcol { flex: 1 1 100%; }
+.mat .mbody .nest { font-size: 16px; }
+.mat .handrow img { height: 100px; }
+.mat .handrow.done img { height: 60px; }
+.mat .pboard { overflow: visible; }

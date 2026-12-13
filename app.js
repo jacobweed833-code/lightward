@@ -137,15 +137,17 @@ function showOver() {
 // ------------------------------------------------------------------ board view: fit, zoom, pan
 const view = { s: 0.3, x: 0, y: 0 };
 function applyView() { $('#stage').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; }
+function smoothFit() { const v = Object.assign({}, view); fitBoard(); const t = Object.assign({}, view); Object.assign(view, v); applyView(); smoothView(t); }
 function fitBoard() {
   const w = $('#boardwrap').clientWidth, h = $('#boardwrap').clientHeight;
-  view.s = Math.min(w / 3600, h / 2630); view.x = (w - 3600 * view.s) / 2; view.y = (h - 2630 * view.s) / 2; applyView();
+  const x0 = TABLE ? TABLE.x0 : 0, x1 = TABLE ? TABLE.x1 : 3600, W = x1 - x0;
+  view.s = Math.min(w / W, h / 2630); view.x = (w - W * view.s) / 2 - x0 * view.s; view.y = (h - 2630 * view.s) / 2; applyView();
 }
 (function initPanZoom() {
   const w = $('#boardwrap'); let drag = null;
   w.addEventListener('wheel', (e) => {
     e.preventDefault(); const r = w.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top;
-    const k = Math.exp(-e.deltaY * 0.0015); const ns = Math.min(1.2, Math.max(0.12, view.s * k)); const f = ns / view.s;
+    const k = Math.exp(-e.deltaY * 0.0015); const ns = Math.min(1.6, Math.max(0.08, view.s * k)); const f = ns / view.s;
     view.x = mx - (mx - view.x) * f; view.y = my - (my - view.y) * f; view.s = ns; applyView();
   }, { passive: false });
   w.addEventListener('mousedown', (e) => { if (e.target.closest('.hot')) return; drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; w.classList.add('drag'); });
@@ -406,6 +408,7 @@ function animateDiff(root, scope) {
 
 // ------------------------------------------------------------------ Bonfire effects: fire tokens, burning vanities, Greywings flying into the Lamp
 function showBoardOf(p) {
+  if (tableMode) return $(`#mats .mat[data-p="${p}"] .pboard`);
   if (follow && viewP !== p) { viewP = p; renderPlayers(); renderPlayerArea(); }
   if (viewP !== p) return null;
   return $('#playerArea .pboard');
@@ -465,7 +468,7 @@ const BONFIRE_FX = {
     let src = null;
     if (f.src === 'exert' && f.loc != null) { const i = S.locs.findIndex((l) => l.loc === f.loc); src = $(`#layer .loc[data-i="${i}"]`); }
     const pb = showBoardOf(f.p); const b = cellBox(pb, f.g);
-    if (!src) src = $('#playerArea .nest');
+    if (!src) src = tableMode ? $(`#mats .mat[data-p="${f.p}"] .nest`) : $('#playerArea .nest');
     if (!b || !src) { await sleep(200); return; }
     const gwImg = b.c.querySelector('.gw'); if (gwImg) gwImg.style.opacity = 0;
     SFX.play('flutter');
@@ -632,12 +635,64 @@ function renderPlayers() {
 }
 
 function renderPlayerArea() {
-  const box = $('#playerArea'); box.innerHTML = '';
+  const box = $('#playerArea');
+  if (tableMode) { box.style.display = 'none'; box.innerHTML = ''; renderMats(); return; }
+  box.style.display = ''; $('#mats').innerHTML = ''; TABLE = null;
+  box.innerHTML = '';
   const tabs = el('div', 'ptabs');
   S.players.forEach((P, p) => { const b = el('button', p === viewP ? 'on' : '', P.name); b.style.color = col(p); b.onclick = () => { viewP = p; renderPlayers(); renderPlayerArea(); }; tabs.appendChild(b); });
   box.appendChild(tabs);
-  const P = S.players[viewP]; const body = el('div', 'pbody'); box.appendChild(body);
-  const mine = myDecision() && S.pending.p === viewP;
+  const body = el('div', 'pbody'); box.appendChild(body);
+  buildMat(viewP, body);
+  animateDiff(box, 'area' + viewP);
+}
+// ---- player boards laid out on the table beside the main board, at true scale (a 9-inch board = 900 stage px)
+let tableMode = true; try { tableMode = localStorage.getItem('lightward-table') !== '0'; } catch (e) {}
+let TABLE = null;            // stage extent including the mats
+const MAT_W = 500, MAT_H = 500, MAT_GAP = 50;
+function matOrder() {
+  const n = S.players.length; const all = [...Array(n).keys()];
+  const first = all.filter((p) => isMine(p)); const rest = all.filter((p) => !isMine(p));
+  return first.concat(rest);
+}
+function renderMats() {
+  const host = $('#mats'); host.innerHTML = '';
+  const ord = matOrder(); const left = ord.filter((_, i) => i % 2 === 0), right = ord.filter((_, i) => i % 2 === 1);
+  const rows = Math.max(left.length, right.length);
+  const k = Math.min(900 / 405, (2630 - MAT_GAP * (rows - 1)) / (rows * MAT_H));
+  const w = MAT_W * k, h = MAT_H * k;
+  const prevK = TABLE && TABLE.k;
+  TABLE = { x0: -(w + 90), x1: 3600 + 90 + w, k };
+  if (prevK !== k) requestAnimationFrame(fitBoard);
+  const place = (list, x) => list.forEach((p, i) => {
+    const m = el('div', 'mat' + (S.pending && S.pending.p === p && !S.over ? ' active' : '') + (isMine(p) ? ' mine' : ''));
+    m.dataset.p = p; m.style.left = x + 'px'; m.style.top = (i * (h + MAT_GAP)) + 'px'; m.style.transform = `scale(${k})`;
+    m.style.setProperty('--pc', S.players[p].colour);
+    const P = S.players[p];
+    const head = el('div', 'mhead', `<span style="color:${col(p)}">${P.name}</span><span class="who">${P.ai ? 'AI · ' + P.ai : NET ? (NET.mine(p) ? 'you' : esc(NET.who(p))) : 'you'}</span>`);
+    m.appendChild(head);
+    const body = el('div', 'mbody'); m.appendChild(body); buildMat(p, body);
+    m.addEventListener('dblclick', (e) => { e.stopPropagation(); focusMat(p); });
+    host.appendChild(m);
+    animateDiff(m, 'mat' + p);
+  });
+  place(left, TABLE.x0); place(right, 3600 + 90);
+}
+function focusMat(p) {
+  const m = $(`#mats .mat[data-p="${p}"]`); if (!m || !TABLE) return;
+  const w = $('#boardwrap').clientWidth, h = $('#boardwrap').clientHeight;
+  const mx = parseFloat(m.style.left), my = parseFloat(m.style.top), mw = MAT_W * TABLE.k, mh = MAT_H * TABLE.k;
+  const s2 = Math.min(1.2, Math.min(w / (mw + 60), h / (mh + 60)));
+  smoothView({ s: s2, x: (w - mw * s2) / 2 - mx * s2, y: (h - mh * s2) / 2 - my * s2 });
+}
+function smoothView(t) {
+  const f = Object.assign({}, view), t0 = performance.now(), D = 450;
+  const tick = (now) => { const u = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - u, 3); view.s = f.s + (t.s - f.s) * e; view.x = f.x + (t.x - f.x) * e; view.y = f.y + (t.y - f.y) * e; applyView(); if (u < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+function buildMat(p, body) {
+  const P = S.players[p];
+  const mine = myDecision() && S.pending.p === p;
   const hot = {}; // targets in this area -> option indexes
   if (mine) S.pending.opts.forEach((o, i) => { if (!o.target) return; const t = o.target; const k = t.k === 'space' ? 'g' + t.g : t.k === 'hand' ? 'h' + t.id : t.k === 'vslot' ? 'v' + t.s : t.k === 'nest' ? 'nest' : null; if (k) (hot[k] = hot[k] || []).push(i); });
   const bindHot = (node, key) => { if (!hot[key]) return; node.classList.add('hotp'); node.title = hot[key].map((i) => S.pending.opts[i].label).join('\n'); node.onclick = (e) => { e.stopPropagation(); if (hot[key].length === 1) humanChoose(hot[key][0]); else flashOpts(hot[key]); }; };
@@ -681,12 +736,12 @@ function renderPlayerArea() {
   nc.appendChild(nest);
   nc.appendChild(el('div', 'lbl', `Tribute cards in hand (${P.hand.length}/${LW.handLimit(P)})`));
   const hand = el('div', 'handrow');
-  const showHand = NET ? (isMine(viewP) || S.over) : (!P.ai || S.over || S.players.every((Q) => Q.ai));
+  const showHand = NET ? (isMine(p) || S.over) : (!P.ai || S.over || S.players.every((Q) => Q.ai));
   for (const id of P.hand) {
     const comm = DATA.cards[id].type === 'Commission';
     const im = el('img', comm ? 'comm' : ''); im.src = (showHand || comm) ? A(`a/card/${id}.jpg`) : A('a/card/back.jpg');
     if (showHand || comm) zoomable(im, im.src, 320);
-    bindHot(im, 'h' + id); im.dataset.k = `hand-${viewP}-${id}`; im.dataset.snd = 'card'; im.dataset.deal = 1; hand.appendChild(im);
+    bindHot(im, 'h' + id); im.dataset.k = `hand-${p}-${id}`; im.dataset.snd = 'card'; im.dataset.deal = 1; hand.appendChild(im);
   }
   nc.appendChild(hand);
   if (P.done.length) {
@@ -696,7 +751,6 @@ function renderPlayerArea() {
     nc.appendChild(dn);
   }
   body.appendChild(nc);
-  animateDiff(box, 'area' + viewP);
 }
 
 function renderLog() {
@@ -924,7 +978,9 @@ function flashMsg(t) { let b = $('#flash'); if (!b) { b = el('div'); b.id = 'fla
 $('#btnUndo').onclick = undo;
 $('#log').addEventListener('wheel', () => { const b = $('#log'); b.dataset.manual = (b.scrollTop + b.clientHeight < b.scrollHeight - 40) ? '1' : ''; });
 $('#btnNew').onclick = () => { gen++; showSetup(); };
-$('#btnZoomFit').onclick = fitBoard;
+$('#btnZoomFit').onclick = () => smoothFit();
+$('#btnMine').onclick = () => { if (!S) return; if (!tableMode) { smoothFit(); return; } const p = matOrder()[0]; focusMat(p); };
+{ const t = $('#tableMode'); t.checked = tableMode; t.onchange = () => { tableMode = t.checked; try { localStorage.setItem('lightward-table', tableMode ? '1' : '0'); } catch (e) {} resetDiff(); if (S) render(); requestAnimationFrame(fitBoard); }; }
 { const b = $('#btnSound'), v = $('#vol'), fo = $('#follow');
   const upd = () => { b.textContent = SFX.muted ? '🔇' : '🔊'; b.title = SFX.muted ? 'Sound off' : 'Sound on'; };
   b.onclick = () => { SFX.setMuted(!SFX.muted); upd(); if (!SFX.muted) SFX.play('place'); }; v.value = SFX.vol; v.oninput = () => SFX.setVol(+v.value); v.onchange = () => SFX.play('place'); upd();
