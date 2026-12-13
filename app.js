@@ -982,11 +982,11 @@ $('#btnZoomFit').onclick = () => smoothFit();
 $('#btnMine').onclick = () => { if (!S) return; if (!tableMode) { smoothFit(); return; } const p = matOrder()[0]; focusMat(p); };
 { const t = $('#tableMode'); t.checked = tableMode; t.onchange = () => { tableMode = t.checked; try { localStorage.setItem('lightward-table', tableMode ? '1' : '0'); } catch (e) {} resetDiff(); if (S) render(); requestAnimationFrame(fitBoard); }; }
 { const b = $('#btnSound'), v = $('#vol'), fo = $('#follow');
-  const upd = () => { b.textContent = SFX.muted ? '🔇' : '🔊'; b.title = SFX.muted ? 'Sound off' : 'Sound on'; };
+  const upd = () => { b.textContent = SFX.muted ? '🔇 Off' : '🔊 On'; b.title = SFX.muted ? 'Sound effects are off: click to turn them on' : 'Sound effects are on: click to turn them off'; };
   b.onclick = () => { SFX.setMuted(!SFX.muted); upd(); if (!SFX.muted) SFX.play('place'); }; v.value = SFX.vol; v.oninput = () => SFX.setVol(+v.value); v.onchange = () => SFX.play('place'); upd();
   const mb = $('#btnMusic'), mv = $('#mvol');
-  const mupd = () => { mb.classList.toggle('off', MUSIC.muted); mb.title = MUSIC.muted ? 'Music off' : 'Music on'; };
-  mb.onclick = () => { MUSIC.setMuted(!MUSIC.muted); mupd(); }; mv.value = MUSIC.vol; mv.oninput = () => MUSIC.setVol(+mv.value); mupd();
+  const mupd = () => { mb.classList.toggle('off', MUSIC.muted); mb.textContent = MUSIC.muted ? '♫ Off' : '♫ On'; mb.title = MUSIC.muted ? 'Music is off: click to turn it on' : 'Music is on: click to turn it off'; };
+  mb.onclick = () => { if (MUSIC.muted || !MUSIC.started) MUSIC.start(); else MUSIC.setMuted(true); mupd(); }; mv.value = MUSIC.vol; mv.oninput = () => { MUSIC.setVol(+mv.value); if (!MUSIC.started || MUSIC.muted) { MUSIC.start(); mupd(); } }; mupd();
   fo.checked = follow; fo.onchange = () => { follow = fo.checked; try { localStorage.setItem('lightward-follow', follow ? '1' : '0'); } catch (e) {} }; }
 setTimeout(() => {
   fitBoard();

@@ -189,7 +189,8 @@ button:disabled { opacity: .4; cursor: default; }
 
 #mvol { width: 70px; accent-color: #c9973f; }
 #btnMusic { font-size: 16px; padding: 4px 8px; }
-#btnMusic.off { opacity: .45; text-decoration: line-through; }
+#btnMusic.off, #btnSound.off { opacity: .55; }
+#btnMusic, #btnSound { font-size: 14px !important; white-space: nowrap; }
 
 /* stage header above the prompt */
 #prompt .stage { border-left: 4px solid var(--gold); background: rgba(201,151,63,.12); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; }

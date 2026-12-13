@@ -9,7 +9,7 @@ const LISTS = {
 };
 const FADE = 3.5;           // seconds of crossfade
 const MIN_DWELL = 15000;    // don't switch moods more often than this (ms)
-let vol = 0.5, muted = false;
+let vol = 0.8, muted = false;
 try { const s = JSON.parse(localStorage.getItem('lightward-music') || '{}'); if (typeof s.vol === 'number') vol = s.vol; muted = !!s.muted; } catch (e) {}
 function persist() { try { localStorage.setItem('lightward-music', JSON.stringify({ vol, muted })); } catch (e) {} }
 
@@ -42,7 +42,7 @@ function tick() {
   for (const d of decks) {
     if (d.g !== d.target) { d.g += Math.sign(d.target - d.g) * d.rate * dt; if (Math.abs(d.target - d.g) < d.rate * dt) d.g = d.target; }
     if (d.g <= 0 && d.target === 0 && !d.a.paused) d.a.pause();
-    d.a.volume = Math.max(0, Math.min(1, d.g * d.g * (muted ? 0 : vol) * duckLevel));
+    d.a.volume = Math.max(0, Math.min(1, d.g * (muted ? 0 : vol) * duckLevel));
     // start the next track before this one ends so they overlap
     if (d === cur && d.a.duration && d.a.currentTime > d.a.duration - FADE && !d.handing) { d.handing = true; next(); setTimeout(() => (d.handing = false), FADE * 1000 + 500); }
   }
@@ -57,6 +57,8 @@ window.MUSIC = {
   setMood,
   duck(ms) { duckUntil = Math.max(duckUntil, performance.now() + (ms || 1500)); },
   get muted() { return muted; },
+  get started() { return started; },
+  start() { muted = false; persist(); started = false; start(); },
   get vol() { return vol; },
   setMuted(m) { muted = m; persist(); if (!m) start(); },
   setVol(v) { vol = v; persist(); },
