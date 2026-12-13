@@ -637,6 +637,7 @@ function renderPlayers() {
 function renderPlayerArea() {
   const box = $('#playerArea');
   if (tableMode) { box.style.display = 'none'; box.innerHTML = ''; renderMats(); return; }
+  { const d = $('#handdock'); if (d) { d.className = ''; d.innerHTML = ''; } }
   box.style.display = ''; $('#mats').innerHTML = ''; TABLE = null;
   box.innerHTML = '';
   const tabs = el('div', 'ptabs');
@@ -649,7 +650,7 @@ function renderPlayerArea() {
 // ---- player boards laid out on the table beside the main board, at true scale (a 9-inch board = 900 stage px)
 let tableMode = true; try { tableMode = localStorage.getItem('lightward-table') !== '0'; } catch (e) {}
 let TABLE = null;            // stage extent including the mats
-const MAT_W = 500, MAT_H = 500, MAT_GAP = 50;
+const MAT_W = 480, MAT_H = 640, MAT_GAP = 50;
 function matOrder() {
   const n = S.players.length; const all = [...Array(n).keys()];
   const first = all.filter((p) => isMine(p)); const rest = all.filter((p) => !isMine(p));
@@ -677,6 +678,30 @@ function renderMats() {
     animateDiff(m, 'mat' + p);
   });
   place(left, TABLE.x0); place(right, 3600 + 90);
+  renderHandDock();
+}
+// your Tribute hand, docked at readable size at the bottom of the screen
+function handOwner() {
+  if (S.pending && isMine(S.pending.p)) return S.pending.p;
+  const m = matOrder()[0]; return isMine(m) ? m : null;
+}
+function renderHandDock() {
+  let d = $('#handdock'); if (!d) { d = el('div'); d.id = 'handdock'; $('#boardwrap').appendChild(d); }
+  d.innerHTML = '';
+  const p = tableMode && S ? handOwner() : null;
+  if (p === null || !S.players[p].hand.length) { d.className = ''; return; }
+  const P = S.players[p]; const bindHot = makeBinder(p);
+  d.className = 'on';
+  d.appendChild(el('div', 'hdlab', `<span style="color:${col(p)}">${P.name}</span> · Tribute cards ${P.hand.length}/${LW.handLimit(P)}`));
+  const row = el('div', 'hdrow');
+  P.hand.forEach((id, i) => {
+    const im = el('img', DATA.cards[id].type === 'Commission' ? 'comm' : ''); im.src = A(`a/card/${id}.jpg`);
+    im.style.zIndex = 10 + i;
+    bindHot(im, 'h' + id); im.dataset.k = `dock-${p}-${id}`; im.dataset.deal = 1; im.dataset.snd = 'card';
+    row.appendChild(im);
+  });
+  d.appendChild(row);
+  animateDiff(d, 'dock');
 }
 function focusMat(p) {
   const m = $(`#mats .mat[data-p="${p}"]`); if (!m || !TABLE) return;
@@ -690,12 +715,35 @@ function smoothView(t) {
   const tick = (now) => { const u = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - u, 3); view.s = f.s + (t.s - f.s) * e; view.x = f.x + (t.x - f.x) * e; view.y = f.y + (t.y - f.y) * e; applyView(); if (u < 1) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
+// clickable targets of the current decision that live in player p's area
+function makeBinder(p) {
+  const mine = myDecision() && S.pending.p === p;
+  const hot = {};
+  if (mine) S.pending.opts.forEach((o, i) => { if (!o.target) return; const t = o.target; const k = t.k === 'space' ? 'g' + t.g : t.k === 'hand' ? 'h' + t.id : t.k === 'vslot' ? 'v' + t.s : t.k === 'nest' ? 'nest' : null; if (k) (hot[k] = hot[k] || []).push(i); });
+  return (node, key) => { if (!hot[key]) return; node.classList.add('hotp'); node.title = hot[key].map((i) => S.pending.opts[i].label).join('\n'); node.onclick = (e) => { e.stopPropagation(); if (hot[key].length === 1) humanChoose(hot[key][0]); else flashOpts(hot[key]); }; };
+}
+// the arch nest above the player board, with each pocket's count (art is 1350 x 675; shown at 405 x 202.5)
+const NEST_POCKETS = { glims: [285, 503], rose: [381, 378], violet: [523, 307], lantern: [685, 312], ivory: [845, 298], teal: [978, 370], wax: [1098, 488], greywing: [675, 608] };
+function buildArch(p, bindHot) {
+  const P = S.players[p]; const f = 405 / 1350;
+  const a = el('div', 'arch'); const bg = el('img', 'abg'); bg.src = A(`a/nest/${P.key}.png`); a.appendChild(bg);
+  const badge = (key, n, extra) => { const [x, y] = NEST_POCKETS[key]; const b = el('div', 'nb' + (n ? '' : ' zero'), `${n}${extra || ''}`); b.style.left = (x * f + 9) + 'px'; b.style.top = (y * f + 4) + 'px'; a.appendChild(b); return b; };
+  badge('glims', P.res.glims); badge('wax', P.res.wax);
+  for (const c of LW.COLOURS) badge(c, P.res[c]);
+  badge('lantern', P.lanterns).title = 'Lanterns left to place';
+  const gb = badge('greywing', P.gw); gb.title = `Greywings in your nest (${P.gwGen} more in the supply to recruit)`;
+  const sup = el('div', 'nsup', `+${P.gwGen} to recruit`); sup.style.left = (675 * f + 34) + 'px'; sup.style.top = (628 * f) + 'px'; a.appendChild(sup);
+  // unplaced Omen tokens sit in the nest
+  const free = Math.max(0, LW.omenTokMax(P) - P.omenTok.length);
+  for (let i = 0; i < free; i++) { const im = el('img', 'neye'); im.src = A(`a/pc/omen_${P.key}.png`); im.style.left = (95 + i * 34) + 'px'; im.style.top = '176px'; im.title = 'Omen token not yet placed'; a.appendChild(im); }
+  const info = el('div', 'ninfo', `bag ${P.bag.length}${P.omenTok.length ? ` · omens yr ${P.omenTok.map((o) => S.omens.indexOf(o) + 2).join(', ')}` : ''}`); a.appendChild(info);
+  if (P.patron.length) { const pt = el('div', 'npat', `${ic('Patronage')}${P.patron.map((c) => esc(DATA.cards[c].name)).join(', ')}`); a.appendChild(pt); }
+  bindHot(a, 'nest');
+  return a;
+}
 function buildMat(p, body) {
   const P = S.players[p];
-  const mine = myDecision() && S.pending.p === p;
-  const hot = {}; // targets in this area -> option indexes
-  if (mine) S.pending.opts.forEach((o, i) => { if (!o.target) return; const t = o.target; const k = t.k === 'space' ? 'g' + t.g : t.k === 'hand' ? 'h' + t.id : t.k === 'vslot' ? 'v' + t.s : t.k === 'nest' ? 'nest' : null; if (k) (hot[k] = hot[k] || []).push(i); });
-  const bindHot = (node, key) => { if (!hot[key]) return; node.classList.add('hotp'); node.title = hot[key].map((i) => S.pending.opts[i].label).join('\n'); node.onclick = (e) => { e.stopPropagation(); if (hot[key].length === 1) humanChoose(hot[key][0]); else flashOpts(hot[key]); }; };
+  const bindHot = makeBinder(p);
   // vision slots
   const vs = el('div', 'vslots');
   for (let s = 0; s < 3; s++) {
@@ -725,7 +773,9 @@ function buildMat(p, body) {
     bindHot(d, 'g' + g);
     pb.appendChild(d);
   }
-  body.appendChild(pb);
+  if (tableMode && body.classList.contains('mbody')) {
+    const col = el('div', 'bcol'); col.appendChild(buildArch(p, bindHot)); col.appendChild(pb); body.appendChild(col);
+  } else body.appendChild(pb);
   // nest, hand, completed
   const nc = el('div', 'nestcol');
   const nest = el('div', 'nest');
@@ -733,7 +783,7 @@ function buildMat(p, body) {
     <span>${ic('Greywing')}${P.gw}</span><span title="Greywings still in the general supply">(${P.gwGen} to recruit)</span><span>${ic('Lantern')}${P.lanterns} left</span>
     <span class="eyes" title="Omen tokens: ${P.omenTok.length ? 'on ' + P.omenTok.map((o) => `year ${S.omens.indexOf(o) + 2}`).join(' and ') : 'none placed'}${LW.omenTokMax(P) - P.omenTok.length ? `; ${LW.omenTokMax(P) - P.omenTok.length} not yet placed` : ''}">${'<img class="eye" src="' + A(`a/pc/omen_${P.key}.png`) + '">'.repeat(Math.max(0, LW.omenTokMax(P) - P.omenTok.length))}${P.omenTok.length ? `<span class="eon">on yr ${P.omenTok.map((o) => S.omens.indexOf(o) + 2).join(', ')}</span>` : ''}</span><span>bag ${P.bag.length}</span>${P.patron.length ? `<span>${ic('Patronage')}${P.patron.map((c) => DATA.cards[c].name).join(', ')}</span>` : ''}`;
   bindHot(nest, 'nest');
-  nc.appendChild(nest);
+  if (!(tableMode && body.classList.contains('mbody'))) nc.appendChild(nest);
   nc.appendChild(el('div', 'lbl', `Tribute cards in hand (${P.hand.length}/${LW.handLimit(P)})`));
   const hand = el('div', 'handrow');
   const showHand = NET ? (isMine(p) || S.over) : (!P.ai || S.over || S.players.every((Q) => Q.ai));

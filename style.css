@@ -234,7 +234,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 /* player boards on the table */
 #mats { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.mat { position: absolute; width: 500px; height: 500px; overflow: hidden; transform-origin: 0 0; background: linear-gradient(#1d150f, #120c08); border: 1px solid #4a3828; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.7); padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; cursor: default; }
+.mat { position: absolute; width: 480px; height: 640px; overflow: hidden; transform-origin: 0 0; background: linear-gradient(#1d150f, #120c08); border: 1px solid #4a3828; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.7); padding: 8px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; cursor: default; }
 .mat.active { border-color: var(--pc); box-shadow: 0 0 0 2px var(--pc), 0 0 28px color-mix(in srgb, var(--pc) 60%, transparent), 0 10px 40px rgba(0,0,0,.7); }
 .mat .mhead { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--sc); font-size: 20px; font-weight: 600; }
 .mat .mhead .who { font-size: 14px; color: var(--dim); }
@@ -247,3 +247,28 @@ button:disabled { opacity: .4; cursor: default; }
 
 .nest .eyes img.eye { height: 18px; width: auto; margin-right: -4px; }
 .nest .eyes .eon { margin-left: 8px; font-size: 14px; color: var(--dim); }
+
+/* the arch nest above each player board */
+.mat .mbody { flex-wrap: wrap; column-gap: 0; }
+.mat .vslots { margin-top: 206px; }
+.bcol { display: flex; flex-direction: column; gap: 4px; position: relative; z-index: 2; }
+.arch { position: relative; width: 405px; height: 202.5px; }
+.arch img.abg { width: 405px; height: 202.5px; display: block; }
+.arch.hotp { cursor: pointer; }
+.arch.hotp img.abg { filter: drop-shadow(0 0 10px #ffd27a) brightness(1.15); }
+.arch .nb { position: absolute; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: rgba(10,7,5,.88); border: 1px solid var(--gold); color: #fff3d8; font-family: var(--num); font-size: 13px; font-weight: 700; line-height: 17px; text-align: center; box-shadow: 0 1px 3px #000; pointer-events: auto; }
+.arch .nb.zero { opacity: .45; }
+.arch .nsup { position: absolute; font-size: 10px; color: var(--dim); white-space: nowrap; }
+.arch img.neye { position: absolute; width: 30px; filter: drop-shadow(0 1px 2px #000); }
+.arch .ninfo { position: absolute; left: 50%; transform: translateX(-50%); top: 150px; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+.arch .npat { position: absolute; right: 30px; top: 176px; font-size: 10.5px; color: var(--cream); display: flex; align-items: center; gap: 3px; max-width: 150px; white-space: nowrap; overflow: hidden; }
+.arch .npat .ic { height: 14px; }
+/* your hand, docked at the bottom of the screen */
+#handdock { display: none; }
+#handdock.on { display: block; position: absolute; left: 14px; bottom: 6px; z-index: 40; pointer-events: none; }
+#handdock .hdlab { font-family: var(--sc); font-size: 15px; color: var(--gold2); text-shadow: 0 1px 3px #000; margin-left: 6px; pointer-events: none; }
+#handdock .hdrow { display: flex; align-items: flex-end; padding-left: 4px; }
+#handdock .hdrow img { width: 150px; border-radius: 9px; margin-right: -46px; box-shadow: 0 6px 18px rgba(0,0,0,.85); pointer-events: auto; transform-origin: 50% 100%; transition: transform .16s ease-out, margin .16s; position: relative; }
+#handdock .hdrow img:hover { transform: translateY(-14px) scale(1.9); z-index: 99 !important; margin-right: 10px; }
+#handdock .hdrow img.comm { outline: 3px solid var(--ember); }
+#handdock .hdrow img.hotp { outline: 3px solid #ffd27a; box-shadow: 0 0 18px #ffd27a, 0 6px 18px rgba(0,0,0,.85); cursor: pointer; }
