@@ -196,7 +196,7 @@ function renderBoard() {
     const O = LW.OMENS[o]; const d = el('div', `omen ${O[2]}`);
     Object.assign(d.style, { left: (omenX0 + i * (omenW + 20)) + 'px', top: '20px' });
     if (S.year === i + 2) d.classList.add('now'); if (S.year > i + 2) d.classList.add('past');
-    d.innerHTML = `<div class="yr">YEAR ${i + 2}</div><div class="k">${O[2] === 'boon' ? 'Boon' : 'Bane'}</div><div class="n">${O[1]}</div><div class="x">${O[3]}</div>`;
+    d.classList.add('art'); d.title = `Year ${i + 2} · ${O[1]}: ${O[3]}`; d.innerHTML = `<img class="oimg" src="${A(`a/omen/${O[0]}.jpg`)}" alt=""><div class="ynum">${i + 2}</div>`; zoomable(d.querySelector('.oimg'), A(`a/omen/${O[0]}.jpg`), 560);
     const toks = el('div', 'toks');
     S.players.forEach((P, p) => P.omenTok.forEach((t, k) => { if (t !== o) return; const im = el('img', 'otok'); im.src = A(`a/pc/omen_${P.key}.png`); im.title = `${P.name}’s Omen token`; im.dataset.k = `omen-${p}-${k}`; im.dataset.snd = 'place'; toks.appendChild(im); }));
     d.appendChild(toks); add(d);
@@ -465,7 +465,7 @@ function choiceArt(o, pd) {
     case 'ashtile': return { shape: 'sq', art: img(tileSrc(t.id)), zoom: tileSrc(t.id) };
     case 'ash': case 'colour': return { shape: 'sq', art: `<div class="glyph">${img(ICON(VAN_ICON[t.c] || 'Wild'))}</div>`, sub: t.k === 'colour' ? cap(LW.VAN_NAME[t.c]) : null };
     case 'vcard': { const src = A(`a/vhalf/V${String(t.c + 1).padStart(2, '0')}_${t.h}.jpg`); return { shape: 'card', art: img(src), zoom: src }; }
-    case 'omen': { const O = LW.OMENS[S.omens[t.i]]; return { shape: 'sq', art: `<div class="mini om-${O[2]}"><i>Year ${t.i + 2}</i><b>${esc(O[1])}</b></div>` + img(A(`a/pc/omen_${P.key}.png`), 'otk') }; }
+    case 'omen': { const O = LW.OMENS[S.omens[t.i]]; return { shape: 'wide', art: img(A(`a/omen/${O[0]}.jpg`)) + `<span class="no">${t.i + 2}</span>`, zoom: A(`a/omen/${O[0]}.jpg`) }; }
     case 'flight': return { shape: 'sq', art: `<div class="glyph">${actsHTML(LW.FLIGHT[t.row][t.j])}</div><span class="no">${t.row}</span>` };
     case 'breath': { const r = (LW.BREATH[t.col - 1] || [])[t.row]; return { shape: 'sq', art: `<div class="glyph">${r ? actsHTML(r) : ''}</div>${img(A(`a/pc/kite_${P.key}.png`), 'kt')}` }; }
     case 'tilebag': return { shape: 'sq', art: '<div class="glyph"><span class="q">?</span></div>' };
@@ -493,14 +493,14 @@ function buildChoices(box, pd) {
     const a = choiceArt(o, pd);
     if (a) {
       const t = bind(el('button', 'ctile ' + a.shape, `<span class="art">${a.art}</span>${capFor(o.label) ? `<span class="cap">${capFor(o.label)}</span>` : ''}${a.sub ? `<span class="sub">${esc(a.sub)}</span>` : ''}`));
-      if (a.zoom) { const im = t.querySelector('.art img'); if (im) zoomable(im, a.zoom, a.shape === 'card' ? 320 : 260); }
+      if (a.zoom) { const im = t.querySelector('.art img'); if (im) zoomable(im, a.zoom, a.shape === 'card' ? 320 : a.shape === 'wide' ? 520 : 260); }
       if (a.shape === 'card') cards++;
       tiles.appendChild(t); return;
     }
     const n = slabIcon(o.label);
     slabs.appendChild(bind(el('button', 'opt' + (n ? ' wi' : ''), (n ? ic(n) : '') + esc(o.label))));
   });
-  if (tiles.children.length) { tiles.classList.add('n' + Math.min(4, tiles.children.length > 9 ? 4 : 3)); if (cards) tiles.classList.add('cards'); box.appendChild(tiles); box.appendChild(info); }
+  if (tiles.children.length) { tiles.classList.add('n' + Math.min(4, tiles.children.length > 9 ? 4 : 3)); if (cards) tiles.classList.add('cards'); if (tiles.querySelector('.ctile.wide')) { tiles.classList.remove('n3', 'n4'); tiles.classList.add('n2'); } box.appendChild(tiles); box.appendChild(info); }
   if (slabs.children.length) box.appendChild(slabs);
   if (skips.children.length) box.appendChild(skips);
 }

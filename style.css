@@ -438,3 +438,15 @@ input.thread::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-ra
 #title.leave.zoom .scene { animation: none; transform: scale(1.9); transition: transform 1.3s cubic-bezier(.6,0,.8,.4); }
 #title.leave .mark { opacity: 0; transform: translateY(-10px); transition: all .5s ease; }
 @media (prefers-reduced-motion: reduce) { #title .scene, #title .rays, #title .halo { animation: none; } }
+
+/* ---------- Omen cards with art ---------- */
+.omen.art { padding: 0; height: 161px; border: 0; background: #0b0806; border-radius: 9px; }
+.omen.art .oimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 9px; }
+.omen.art .ynum { position: absolute; left: 9px; top: 52px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-family: var(--num); font-size: 15px; color: var(--gold2); background: rgba(11,8,6,.85); box-shadow: 0 0 0 1px rgba(217,174,95,.7); }
+.omen.art.bane .ynum { color: #b9cde3; box-shadow: 0 0 0 1px rgba(127,151,184,.8); }
+.omen.art .toks { left: auto; right: 6px; top: 44px; bottom: auto; width: 60px; flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: flex-start; }
+.omen.art .toks .otok { width: 50px; margin: -10px 0 0; }
+.omen.art.past { opacity: .5; filter: grayscale(.5); }
+#prompt .ctile.wide .art { aspect-ratio: 480 / 310; }
+#prompt .ctile.wide .art > img.otk { width: 26px; height: 26px; right: 3px; bottom: 3px; }
+#prompt .ctiles.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
