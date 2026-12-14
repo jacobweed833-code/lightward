@@ -330,6 +330,106 @@ function renderPrompt() {
   buildChoices(box, pd);
   if (S.players[pd.p] && viewP !== pd.p && S.players.filter((Q) => !Q.ai).length > 1) { viewP = pd.p; }
 }
+
+// ------------------------------------------------------------------ title screen
+let titleRAF = 0, titleBoot = false;
+function showTitle(opts) {
+  opts = opts || {};
+  let t = $('#title'); if (t) t.remove();
+  t = el('div'); t.id = 'title';
+  t.innerHTML = `<div class="scene"><img class="bg" src="${A('a/ui/title.jpg')}" alt=""><div class="rays"></div><div class="halo"></div><canvas></canvas></div><div class="veil"></div>
+    <div class="mark"><div class="word"><img class="wl" src="${A('a/ui/wingL.png')}" alt=""><h1>LIGHTWARD</h1><img class="wr" src="${A('a/ui/wingR.png')}" alt=""></div><div class="rule"></div>
+    <nav></nav></div>`;
+  document.body.appendChild(t);
+  const nav = t.querySelector('nav');
+  const leave = (fn, zoom) => { t.classList.add('leave'); if (zoom) t.classList.add('zoom'); setTimeout(() => { cancelAnimationFrame(titleRAF); t.remove(); }, 1300); setTimeout(fn, zoom ? 650 : 250); };
+  const btn = (label, cls, fn) => { const b = el('button', cls, `<span>${label}</span>`); b.onclick = (e) => { e.stopPropagation(); SFX.play('chime'); fn(); }; nav.appendChild(b); return b; };
+  if (opts.resume) btn('Continue', 'tb main', () => leave(() => { if (titleBoot) { titleBoot = false; step(); } }, true));
+  btn(opts.resume ? 'New game' : 'Begin', 'tb' + (opts.resume ? '' : ' main'), () => leave(() => showSetup(), true));
+  btn('Play online', 'tb', () => leave(() => showOnline()));
+  const img = t.querySelector('.bg'), scene = t.querySelector('.scene'), cv = t.querySelector('canvas'), cx = cv.getContext('2d');
+  const halo = t.querySelector('.halo'), rays = t.querySelector('.rays');
+  let W, H, lamp = { x: 0, y: 0, r: 60 };
+  const IW = 2560, IH = 1707, LX = 0.498, LY = 0.123, LR = 0.058;
+  function layout() {
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    const s = Math.max(W / IW, H / IH), ox = (W - IW * s) * 0.5, oy = (H - IH * s) * 0.12;
+    Object.assign(img.style, { width: IW * s + 'px', height: IH * s + 'px', left: ox + 'px', top: oy + 'px' });
+    lamp = { x: ox + LX * IW * s, y: oy + LY * IH * s, r: LR * IW * s };
+    scene.style.transformOrigin = `${lamp.x}px ${lamp.y}px`;
+    for (const n of [halo, rays]) Object.assign(n.style, { left: lamp.x + 'px', top: lamp.y + 'px' });
+    halo.style.setProperty('--r', lamp.r + 'px'); rays.style.setProperty('--r', lamp.r + 'px');
+  }
+  layout(); addEventListener('resize', layout);
+  // glow sprite
+  const glowS = document.createElement('canvas'); glowS.width = glowS.height = 64;
+  { const g = glowS.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,190,90,1)'); gr.addColorStop(.35, 'rgba(255,130,40,.45)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const moths = [], embers = [];
+  function spawnMoth(init) {
+    const side = Math.random();
+    const x = side < .4 ? rnd(-60, W * .3) : side < .8 ? rnd(W * .7, W + 60) : rnd(0, W);
+    const y = init ? rnd(H * .1, H * .8) : side < .8 ? rnd(H * .35, H + 40) : H + 40;
+    const dx = x - lamp.x, dy = y - lamp.y;
+    moths.push({ a: Math.atan2(dy, dx), d: Math.hypot(dx, dy), dir: Math.random() < .5 ? -1 : 1, sp: rnd(.12, .32), inw: rnd(.3, .7), sz: rnd(13, 26), ph: rnd(0, 7), f: rnd(16, 24), wob: rnd(0, 7), burn: 0 });
+  }
+  for (let i = 0; i < 16; i++) spawnMoth(true);
+  function ember(x, y, vx, vy, life, sz) { embers.push({ x, y, vx, vy, life, t: life, sz }); }
+  function drawMoth(m, x, y, ang, tm) {
+    const flap = 0.3 + 0.7 * Math.abs(Math.sin(tm * m.f * 0.001 + m.ph));
+    const near = Math.max(0, 1 - (m.d - lamp.r) / (Math.min(W, H) * .55));
+    const s = m.sz * (0.7 + 0.5 * (1 - near * .4));
+    // backlight
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = 0.15 + near * 0.55 + m.burn;
+    const gs = s * (3 + near * 3 + m.burn * 6); cx.drawImage(glowS, x - gs, y - gs, gs * 2, gs * 2);
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1 - m.burn * 0.9;
+    cx.save(); cx.translate(x, y); cx.rotate(ang + Math.PI / 2);
+    const c = m.burn ? `rgb(${60 + m.burn * 190},${30 + m.burn * 90},${10})` : `rgb(${18 + near * 40},${13 + near * 22},${10 + near * 8})`;
+    cx.fillStyle = c; cx.strokeStyle = `rgba(255,${150 + near * 60},${70 + near * 40},${0.25 + near * 0.6})`; cx.lineWidth = 1.2;
+    for (const sd of [-1, 1]) {
+      cx.save(); cx.scale(sd * flap, 1);
+      cx.beginPath(); cx.moveTo(0, -s * .2); cx.bezierCurveTo(s * .8, -s * .95, s * 1.8, -s * .7, s * 2.15, s * .1); cx.bezierCurveTo(s * 1.5, s * .45, s * .6, s * .38, 0, s * .25); cx.fill(); cx.stroke();
+      cx.beginPath(); cx.moveTo(0, s * .2); cx.bezierCurveTo(s * .9, s * .3, s * 1.25, s * .85, s * .75, s * 1.15); cx.bezierCurveTo(s * .4, s * 1.28, s * .15, s * .9, 0, s * .6); cx.fill(); cx.stroke();
+      cx.restore();
+    }
+    cx.beginPath(); cx.ellipse(0, s * .4, s * .15, s * .7, 0, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = c; cx.lineWidth = Math.max(.6, s * .06); cx.beginPath(); cx.moveTo(-s * .08, -s * .45); cx.quadraticCurveTo(-s * .35, -s * 1, -s * .55, -s * 1.1); cx.moveTo(s * .08, -s * .45); cx.quadraticCurveTo(s * .35, -s * 1, s * .55, -s * 1.1); cx.stroke();
+    cx.restore(); cx.globalAlpha = 1;
+  }
+  let last = performance.now(), nextMoth = 0;
+  function frame(tm) {
+    const dt = Math.min(50, tm - last); last = tm;
+    cx.clearRect(0, 0, W, H);
+    if (tm > nextMoth && moths.length < 22) { spawnMoth(); nextMoth = tm + rnd(500, 1500); }
+    // rising embers from the city and drips from the Lamp
+    if (Math.random() < dt * 0.05) ember(rnd(W * .25, W * .95), H + 5, rnd(-.02, .02), -rnd(.04, .11), rnd(5000, 11000), rnd(1, 2.6));
+    if (Math.random() < dt * 0.012) ember(lamp.x + rnd(-lamp.r, lamp.r) * .8, lamp.y + rnd(-lamp.r, lamp.r) * .6, rnd(-.05, .05), rnd(-.06, .02), rnd(1500, 3500), rnd(1, 2.4));
+    for (let i = moths.length - 1; i >= 0; i--) {
+      const m = moths[i];
+      if (m.burn) { m.burn = Math.min(1, m.burn + dt / 900); if (Math.random() < .5) ember(m.x, m.y, rnd(-.08, .08), rnd(-.12, .02), rnd(600, 1400), rnd(1, 2.2)); if (m.burn >= 1) { for (let k = 0; k < 10; k++) ember(m.x, m.y, rnd(-.12, .12), rnd(-.15, .05), rnd(500, 1300), rnd(1, 2.5)); moths.splice(i, 1); } }
+      else {
+        const om = m.sp * dt * 0.001 * (220 / Math.max(80, m.d)) * 2.2;
+        m.a += m.dir * om; m.d -= m.inw * dt * 0.06 * (0.6 + 0.4 * Math.sin(tm * .0013 + m.wob));
+        if (m.d < lamp.r * 1.25) m.burn = 0.01;
+      }
+      const wob = Math.sin(tm * .004 + m.wob) * 6;
+      m.x = lamp.x + Math.cos(m.a) * m.d + wob; m.y = lamp.y + Math.sin(m.a) * m.d * 0.82 + Math.cos(tm * .003 + m.wob) * 5;
+      const heading = m.a + m.dir * Math.PI / 2 - m.dir * 0.35;
+      drawMoth(m, m.x, m.y, heading, tm);
+    }
+    cx.globalCompositeOperation = 'lighter';
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i]; e.t -= dt; if (e.t <= 0) { embers.splice(i, 1); continue; }
+      e.x += (e.vx + Math.sin((e.t + i * 97) * .002) * .015) * dt; e.y += e.vy * dt; const a = Math.min(1, e.t / e.life * 1.6) * Math.min(1, (e.life - e.t) / 300);
+      cx.globalAlpha = a * .9; const r = e.sz * 4; cx.drawImage(glowS, e.x - r, e.y - r, r * 2, r * 2);
+    }
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+    titleRAF = requestAnimationFrame(frame);
+  }
+  titleRAF = requestAnimationFrame(frame);
+  requestAnimationFrame(() => t.classList.add('on'));
+}
+
 // ------------------------------------------------------------------ choices as picture tiles
 const ICON_ALIAS = { 'Draw or fulfil Tribute card': 'Draw_Tribute_card', 'Destroy tiles': 'Clean_Ash_Pit', 'Rearrange tiles': 'Move_Vanities', 'Vision (slot A)': 'Vision', 'Vision (slot A-B)': 'Vision', 'Vision (slot A-C)': 'Vision', 'Flight placement': 'Flight_placement' };
 const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -1110,7 +1210,8 @@ setTimeout(() => {
   fitBoard();
   let onlineId = null; try { onlineId = localStorage.getItem(NET_KEY); } catch (e) {}
   if (onlineId) { netResume(onlineId); return; }
-  if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); step(); } else showSetup();
+  if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); titleBoot = true; render(); showTitle({ resume: true }); } else showTitle();
+  const brand = document.querySelector('header .brand'); if (brand) { brand.style.cursor = 'pointer'; brand.onclick = () => showTitle({ resume: !!(S && !S.over && !NET) }); }
 }, 50);
 window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView };
 })();
