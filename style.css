@@ -361,3 +361,41 @@ input.thread::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-ra
 #offerbox.on.min { border-width: 22px 26px; border-image-width: 22px 26px; }
 #handdock .hdlab { font-size: 16px; }
 #flash { border-style: solid; border-width: 22px 26px; border-image: url(a/ui/plate.png) 74 fill / 22px 26px; background: none; border-radius: 0; padding: 0 4px; }
+
+/* ---------- choices as picture tiles ---------- */
+#prompt .ctiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; margin: 4px 0 4px; }
+#prompt .ctiles.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 6px; }
+#prompt .ctile { border: 0; border-image: none; padding: 0; background: none; border-radius: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--cream); font-family: var(--serif); min-width: 0; transition: transform .16s ease; }
+#prompt .ctile .art { position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 7px; overflow: hidden; background: radial-gradient(circle at 50% 38%, #3b2b1c, #140f0a 75%); box-shadow: 0 0 0 1px rgba(217,174,95,.38), 0 5px 12px rgba(0,0,0,.65); transition: box-shadow .16s ease; }
+#prompt .ctile.card .art { aspect-ratio: 240 / 327; }
+#prompt .ctile .art > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#prompt .ctile:hover, #prompt .ctile.hl { transform: translateY(-3px); }
+#prompt .ctile:hover .art, #prompt .ctile.hl .art { box-shadow: 0 0 0 2px var(--gold2), 0 0 18px rgba(242,207,134,.5), 0 6px 14px rgba(0,0,0,.7); }
+#prompt .ctile:hover .cap, #prompt .ctile.hl .cap { color: #fff3d8; }
+#prompt .ctile .no { position: absolute; left: 5px; top: 2px; font-family: var(--num, var(--sc)); font-size: 19px; font-weight: 700; color: #fff3d8; text-shadow: 0 0 5px #000, 0 1px 2px #000, 0 0 2px #000; }
+#prompt .ctile .mks { position: absolute; right: 3px; bottom: 3px; display: flex; gap: 2px; }
+#prompt .ctile .mk { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 1px 3px #000); }
+#prompt .ctile .blank { position: absolute; inset: 5px; border: 1.5px dashed rgba(217,174,95,.45); border-radius: 5px; }
+#prompt .ctile .glyph { position: absolute; inset: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 2px 6px; padding: 6px; }
+#prompt .ctile .glyph > img { width: 60%; height: 60%; object-fit: contain; filter: drop-shadow(0 2px 4px #000); }
+#prompt .ctile .glyph .q { font-family: var(--sc); font-size: 52px; color: var(--gold2); text-shadow: 0 0 14px rgba(242,207,134,.5); }
+#prompt .ca { display: inline-flex; align-items: center; gap: 1px; }
+#prompt .ca img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 1px 3px #000); }
+#prompt .ctiles.n4 .ca img { width: 26px; height: 26px; }
+#prompt .ca b { font-family: var(--num, var(--sc)); font-size: 17px; color: #fff3d8; text-shadow: 0 0 4px #000; }
+#prompt .ctile .cap { font-size: 14.5px; font-weight: 700; line-height: 1.1; display: flex; align-items: center; justify-content: center; gap: 3px; text-align: center; color: var(--cream); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#prompt .ctile .cap .ic { width: 22px; height: 22px; object-fit: contain; }
+#prompt .ctile .sub { font-size: 12px; color: var(--dim); line-height: 1.1; text-align: center; margin-top: -2px; }
+#prompt .ctile .mini { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px; padding: 8px; text-align: center; border-radius: 7px; }
+#prompt .ctile .om-boon { background: linear-gradient(#3a2814, #1c120a); box-shadow: inset 0 0 0 2px #d9a24a; }
+#prompt .ctile .om-bane { background: linear-gradient(#1b2230, #0e1118); box-shadow: inset 0 0 0 2px #7f97b8; }
+#prompt .ctile .mini i { font-family: var(--sc); font-style: normal; font-size: 11px; letter-spacing: .1em; color: var(--dim); }
+#prompt .ctile .mini b { font-family: var(--sc); font-size: 13.5px; line-height: 1.05; color: var(--cream); }
+#prompt .ctile .art > img.otk, #prompt .ctile .art > img.kt { position: absolute; right: 4px; bottom: 4px; width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 1px 3px #000); }
+#prompt .ctile .art > img.kt { left: 4px; right: auto; top: 4px; bottom: auto; width: 26px; height: 26px; opacity: .9; }
+#prompt .cinfo { min-height: 2.5em; font-size: 13.5px; line-height: 1.22; color: var(--dim); font-style: italic; margin: 2px 0 6px; opacity: 0; transition: opacity .15s; }
+#prompt .cinfo.on { opacity: 1; color: var(--cream); }
+#prompt .opt.wi { display: flex; align-items: center; gap: 7px; }
+#prompt .opt.wi .ic { width: 24px; height: 24px; object-fit: contain; flex: none; }
+#prompt .cskips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#prompt .cskips .opt { font-size: 14.5px; }

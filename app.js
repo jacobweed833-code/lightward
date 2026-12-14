@@ -308,8 +308,8 @@ function renderHot(layer) {
   }
 }
 function flashOpts(idx, soft) {
-  document.querySelectorAll('#prompt .opt').forEach((b) => b.classList.toggle('hl', idx.includes(+b.dataset.i)));
-  if (!soft && idx.length) { const b = document.querySelector(`#prompt .opt[data-i="${idx[0]}"]`); if (b) b.scrollIntoView({ block: 'nearest' }); }
+  document.querySelectorAll('#prompt [data-i]').forEach((b) => b.classList.toggle('hl', idx.includes(+b.dataset.i)));
+  if (!soft && idx.length) { const b = document.querySelector(`#prompt [data-i="${idx[0]}"]`); if (b) b.scrollIntoView({ block: 'nearest' }); }
 }
 
 function renderPrompt() {
@@ -327,17 +327,82 @@ function renderPrompt() {
     for (const o of pd.offer) { const im = el('img'); im.src = o.k === 'card' ? A(`a/card/${o.id}.jpg`) : A(`a/vision/V${String(o.c + 1).padStart(2, '0')}.jpg`); zoomable(im, im.src, o.k === 'card' ? 320 : 520); of.appendChild(im); }
     box.appendChild(of);
   }
-  const list = el('div', 'opts');
-  pd.opts.forEach((o, i) => {
-    const skip = o.v === null || o.v === 'done' || o.v === false || o.v === 0 && /^(Don|Bet nothing|Move nothing)/.test(o.label);
-    const b = el('button', 'opt' + (skip ? ' skip' : ''), o.label); b.dataset.i = i;
-    b.onclick = () => humanChoose(i);
-    b.onmouseenter = () => { hlTarget = o.target || null; highlightPlayerTarget(); };
-    b.onmouseleave = () => { hlTarget = null; highlightPlayerTarget(); };
-    list.appendChild(b);
-  });
-  box.appendChild(list);
+  buildChoices(box, pd);
   if (S.players[pd.p] && viewP !== pd.p && S.players.filter((Q) => !Q.ai).length > 1) { viewP = pd.p; }
+}
+// ------------------------------------------------------------------ choices as picture tiles
+const ICON_ALIAS = { 'Draw or fulfil Tribute card': 'Draw_Tribute_card', 'Destroy tiles': 'Clean_Ash_Pit', 'Rearrange tiles': 'Move_Vanities', 'Vision (slot A)': 'Vision', 'Vision (slot A-B)': 'Vision', 'Vision (slot A-C)': 'Vision', 'Flight placement': 'Flight_placement' };
+const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
+const icn = (n) => ICON(ICON_ALIAS[n] || n);
+function actsHTML(acts) { return acts.map(([n, q]) => `<span class="ca"><img src="${icn(n)}" alt="">${q > 1 || /Glims|Favour|Tribute|Sail|Bone|Masks|Dewgems|Glow|Wax/.test(n) ? `<b>${q}</b>` : ''}</span>`).join(''); }
+function isSkip(o) { return o.v === null || o.v === 'done' || o.v === false || o.v === -1 && /^(No |Keep the roll)/.test(o.label) || o.v === 0 && /^(Don|Bet nothing|Move nothing)/.test(o.label); }
+function capFor(lb) {
+  const rules = [
+    [/^Light/, ic('Bonfire')], [/^Place it on/, 'Place'], [/^Lose/, 'Lose'], [/^Destroy/, 'Destroy'], [/^Copy row/, 'Copy'], [/^Copy space/, 'Copy'],
+    [/^Move a Greywing onto/, ic('Greywing')], [/^Deploy/, ic('Deploy_Greywings')], [/^Move to/, ic('Preacher')], [/^Stay/, 'Stay'],
+    [/^Place a Lantern|place a Lantern/, ic('Lantern')], [/^Remove the Lantern/, '✕ ' + ic('Lantern')], [/^From /, ic('Greywing') + '↑'],
+    [/^Move .*’s Preacher/, (l) => '⇢ ' + esc(l.match(/^Move (.*)’s/)[1])], [/^Swap Preachers with/, (l) => '⇄ ' + esc(l.replace(/^Swap Preachers with /, ''))],
+    [/^Discard/, 'Discard'], [/^Keep/, 'Keep'], [/^Take/, 'Take'], [/^Put /, ic('Take_tiles_from_draft_row')], [/^Clean/, ic('Clean_Ash_Pit')],
+    [/^Place a new Omen/, '+'], [/^Move your token/, '⇢'], [/^Stop here/, 'Stop'], [/^Step to/, '→'], [/^End on/, 'End'], [/^Push/, 'Push'],
+    [/^Draw a tile blind/, 'Blind'], [/^Year \d+:/, ''], [/^Space \d+: (.*)/, (l) => esc(l.replace(/^Space \d+: /, ''))],
+  ];
+  for (const [re, out] of rules) if (re.test(lb)) return typeof out === 'function' ? out(lb) : out;
+  return esc(lb.split(/[ :]/)[0]);
+}
+function choiceArt(o, pd) {
+  const t = o.target; if (!t) return null; const P = S.players[pd.p]; const lb = o.label;
+  const img = (src, cls) => `<img class="${cls || ''}" src="${src}" alt="">`;
+  switch (t.k) {
+    case 'space': {
+      const c = P.bf[t.g]; let marks = '';
+      if (c.van && /burns|Lose/.test(lb)) marks += img(ICON(VAN_ICON[c.van]), 'mk');
+      if (/Greywing flies|onto space/.test(lb)) marks += img(A(`a/pc/greywing_${P.key}.png`), 'mk');
+      return { shape: 'sq', art: (c.tile ? img(tileSrc(c.tile)) : '<div class="blank"></div>') + `<span class="no">${LW.spaceNo(t.g)}</span>` + (marks ? `<span class="mks">${marks}</span>` : ''), zoom: c.tile ? tileSrc(c.tile) : null };
+    }
+    case 'loc': { const nm = LW.locName(S, t.i); return { shape: 'sq', art: img(A(`a/loc/${DATA.locations[S.locs[t.i].loc].img}.jpg`)), sub: nm }; }
+    case 'hand': case 'offer': return { shape: 'card', art: img(A(`a/card/${t.id}.jpg`)), zoom: A(`a/card/${t.id}.jpg`) };
+    case 'draft': { const id = S.draft[t.r][t.i]; return id ? { shape: 'sq', art: img(tileSrc(id)), zoom: tileSrc(id) } : null; }
+    case 'ashtile': return { shape: 'sq', art: img(tileSrc(t.id)), zoom: tileSrc(t.id) };
+    case 'ash': case 'colour': return { shape: 'sq', art: `<div class="glyph">${img(ICON(VAN_ICON[t.c] || 'Wild'))}</div>`, sub: t.k === 'colour' ? cap(LW.VAN_NAME[t.c]) : null };
+    case 'vcard': { const src = A(`a/vhalf/V${String(t.c + 1).padStart(2, '0')}_${t.h}.jpg`); return { shape: 'card', art: img(src), zoom: src }; }
+    case 'omen': { const O = LW.OMENS[S.omens[t.i]]; return { shape: 'sq', art: `<div class="mini om-${O[2]}"><i>Year ${t.i + 2}</i><b>${esc(O[1])}</b></div>` + img(A(`a/pc/omen_${P.key}.png`), 'otk') }; }
+    case 'flight': return { shape: 'sq', art: `<div class="glyph">${actsHTML(LW.FLIGHT[t.row][t.j])}</div><span class="no">${t.row}</span>` };
+    case 'breath': { const r = (LW.BREATH[t.col - 1] || [])[t.row]; return { shape: 'sq', art: `<div class="glyph">${r ? actsHTML(r) : ''}</div>${img(A(`a/pc/kite_${P.key}.png`), 'kt')}` }; }
+    case 'tilebag': return { shape: 'sq', art: '<div class="glyph"><span class="q">?</span></div>' };
+    case 'tdeck': return { shape: 'sq', art: `<div class="glyph">${img(ICON('Draw_Tribute_card'))}</div>` };
+    case 'nest': { const c = LW.COLOURS.find((k) => lb.includes(LW.VAN_NAME[k])); return { shape: 'sq', art: `<div class="glyph">${img(ICON(c ? VAN_ICON[c] : 'Greywing'))}</div>`, sub: 'Nest' }; }
+  }
+  return null;
+}
+const SLAB_ICON = [[/^Bet \d/, 'Glims'], [/^(Buy|Sell) 1 (\w+)/, (m) => ({ bone: 'Bone-dice', mask: 'Masks', dewgem: 'Dewgems', glowmural: 'Glowmurals', wax: 'Wax' })[m[2].replace(/s$/, '').toLowerCase()] || 'Glims'],
+  [/^Convert/, 'Exchanges'], [/^Exert/, 'Influence'], [/^Draw 1 Tribute/, 'Draw_Tribute_card'], [/^Fulfil/, 'Fulfil_Tribute_card'], [/^Lamp-given/, 'Fulfil_Tribute_card'],
+  [/First Player/, 'Take_First_Player_token'], [/^Discard the 4/, 'Reset_Tribute_row'], [/^Take \d+ tile/, 'Take_tiles_from_draft_row'], [/^Remove up to/, 'Clean_Ash_Pit'],
+  [/^Discard the draft row/, 'Replenish'], [/vanities between|^Move .* vanit|^Move a \w+ from your nest|on space \d+ to your nest/, 'Move_Vanities'], [/^Re-roll/, 'Bone-dice'],
+  [/^Use /, 'Multiplier'], [/^Swap spaces/, 'Move_Vanities'], [/Favour$/, 'Favour'], [/Tribute$/, 'Tribute'], [/^Move \d+ point/, 'Multiplier'], [/^Rival Preachers/, 'Influence'], [/^Take a /, 'Wild'], [/^Draw a tile blind/, 'Take_tiles_from_draft_row'],
+  [/^Preacher/, 'Preacher'], [/^Sail/, 'Sail'], [/glims\b/, 'Glims'], [/^Gain \d+ Greywing/, 'Gain_Greywings'], [/^Deploy \d+/, 'Deploy_Greywings'], [/Greywing/, 'Flight_placement'], [/^Foresee/, 'Foresee'], [/Vision/, 'Vision'],
+  [/Ash Pit/, 'Clean_Ash_Pit'], [/mask/, 'Masks'], [/dewgem/, 'Dewgems'], [/bone-dice/, 'Bone-dice'], [/glowmural/, 'Glowmurals'], [/\bwax\b/, 'Wax'], [/market exchange/, 'Exchanges'], [/vanity of your choice/, 'Wild_token'],
+  [/^Draw \d+ Tribute|^Draw or fulfil/, 'Draw_Tribute_card'], [/^(Destroy|Rearrange) up to/, 'Move_Vanities'], [/^Take \d+ tile/, 'Take_tiles_from_draft_row']];
+function slabIcon(lb) { for (const [re, n] of SLAB_ICON) { const m = lb.match(re); if (m) return typeof n === 'function' ? n(m) : n; } return null; }
+function buildChoices(box, pd) {
+  const tiles = el('div', 'ctiles'), slabs = el('div', 'opts'), skips = el('div', 'cskips'), info = el('div', 'cinfo');
+  const hover = (o, on) => { hlTarget = on && o.target || null; highlightPlayerTarget(); info.textContent = on ? o.label : ''; info.classList.toggle('on', !!on); };
+  let cards = 0;
+  pd.opts.forEach((o, i) => {
+    const bind = (b) => { b.dataset.i = i; b.title = o.label; b.onclick = () => humanChoose(i); b.onmouseenter = () => hover(o, true); b.onmouseleave = () => hover(o, false); return b; };
+    if (isSkip(o)) { skips.appendChild(bind(el('button', 'opt skip', esc(o.label)))); return; }
+    const a = choiceArt(o, pd);
+    if (a) {
+      const t = bind(el('button', 'ctile ' + a.shape, `<span class="art">${a.art}</span>${capFor(o.label) ? `<span class="cap">${capFor(o.label)}</span>` : ''}${a.sub ? `<span class="sub">${esc(a.sub)}</span>` : ''}`));
+      if (a.zoom) { const im = t.querySelector('.art img'); if (im) zoomable(im, a.zoom, a.shape === 'card' ? 320 : 260); }
+      if (a.shape === 'card') cards++;
+      tiles.appendChild(t); return;
+    }
+    const n = slabIcon(o.label);
+    slabs.appendChild(bind(el('button', 'opt' + (n ? ' wi' : ''), (n ? ic(n) : '') + esc(o.label))));
+  });
+  if (tiles.children.length) { tiles.classList.add('n' + Math.min(4, tiles.children.length > 9 ? 4 : 3)); if (cards) tiles.classList.add('cards'); box.appendChild(tiles); box.appendChild(info); }
+  if (slabs.children.length) box.appendChild(slabs);
+  if (skips.children.length) box.appendChild(skips);
 }
 // big chooser over the board for "draw 2, keep 1" style decisions
 let offerHidden = false, offerKey = '';
