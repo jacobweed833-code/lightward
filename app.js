@@ -327,19 +327,22 @@ function renderStatic() {
   // Cheer Meter gauge
   {
     const M = G.meter, FR = M.FR, P2 = (a, r) => [FR + Math.cos(a) * r, FR + Math.sin(a) * r];
-    const BAND = ['var(--nice)', 'var(--nice)', 'var(--nice)', 'var(--brand-chartreuse)', 'var(--brand-chartreuse)', 'var(--brand-lemon)', 'var(--brand-lemon)', 'var(--brand-mustard)', 'var(--brand-mustard)', '#E5604F', '#E5604F', 'var(--brand-cherry)'];
+    // one box per stop, number inside: 4 dark green, 5 light green, 6 yellow, 7 orange, 8 light red, 9 dark red
+    const HUE = { Start: '#EFE6D0', 4: '#1E6B3C', 5: '#8CC152', 6: '#F4CF4A', 7: '#EF8A2B', 8: '#E8675A', 9: '#A3262B' };
+    const BAND = LW.MULT_LABEL.map((l) => HUE[l]), DARK = { 4: 1, 9: 1 };
     const A = M.ang, n = A.length, half = (i) => (i <= 0 ? A[0] + (A[0] - A[1]) / 2 : i >= n ? A[n - 1] - (A[n - 2] - A[n - 1]) / 2 : (A[i - 1] + A[i]) / 2);
     const arc = (a0, a1, r) => { const [x0, y0] = P2(a0, r), [x1, y1] = P2(a1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${Math.abs(a0 - a1) > Math.PI ? 1 : 0} 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
     let g = `<circle cx="${FR}" cy="${FR}" r="${FR - 4}" class="bezel"/><circle cx="${FR}" cy="${FR}" r="${FR - 26}" class="face"/>`;
+    const BH = 42;   // half the box depth
     for (let i = 0; i < n; i++) g += `<path d="${arc(half(i), half(i + 1), M.R)}" class="band" style="stroke:${BAND[i]}"/>`;
-    g += `<path d="${arc(half(0), half(n), M.R + 30)}" class="rim"/><path d="${arc(half(0), half(n), M.R - 30)}" class="rim"/>`;
+    g += `<path d="${arc(half(0), half(n), M.R + BH)}" class="rim"/><path d="${arc(half(0), half(n), M.R - BH)}" class="rim"/>`;
+    for (let i = 0; i <= n; i++) { const [x0, y0] = P2(half(i), M.R - BH), [x1, y1] = P2(half(i), M.R + BH); g += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" class="tick"/>`; }
     for (let i = 0; i < n; i++) {
-      const [x0, y0] = P2(A[i], M.R - 30), [x1, y1] = P2(A[i], M.R + 30); g += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick"/>`;
-      const [tx, ty] = P2(A[i], M.R - 60); const unlock = i === 1 || i === 5 || i === 9;
-      if (unlock) g += `<circle cx="${tx}" cy="${ty}" r="23" class="unlock"/>`;
-      g += `<text x="${tx}" y="${ty}" class="num${i === 0 ? ' start' : ''}">${LW.MULT_LABEL[i] === 'Start' ? 'S' : LW.MULT_LABEL[i]}</text>`;
+      const [tx, ty] = P2(A[i], M.R); const l = LW.MULT_LABEL[i];
+      g += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" class="num${i === 0 ? ' start' : ''}${DARK[l] ? ' lt' : ''}">${l === 'Start' ? 'S' : l}</text>`;
+      if (i === 1 || i === 5 || i === 9) { const [ux, uy] = P2(A[i], M.R - BH - 22); g += `<text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" class="unlock">★</text>`; }
     }
-    g += `<text x="${FR}" y="${FR - 190}" class="title">Cheer Meter</text><text x="${FR}" y="${FR - 164}" class="sub">every toy delivered winds it up</text><text x="${FR}" y="${FR - 146}" class="sub">yellow stops unlock a track level</text>`;
+    g += `<text x="${FR}" y="${FR - 190}" class="title">Cheer Meter</text><text x="${FR}" y="${FR - 164}" class="sub">every toy delivered winds it up</text><text x="${FR}" y="${FR - 146}" class="sub">★ stops unlock a track level</text>`;
     h += at(M.cx - FR, M.cy - FR, FR * 2, FR * 2, 'gauge', `<svg viewBox="0 0 ${FR * 2} ${FR * 2}" width="${FR * 2}" height="${FR * 2}">${g}</svg>`);
   }
   // C9 score string: the socket of every bulb sits on the wire; every bulb lit; the score printed on every fifth bulb
@@ -357,19 +360,47 @@ function renderStatic() {
   }
   // Sleigh Route: one smooth arch over the locations, Sleigh Barn at the left foot, the podium at the right
   {
+    // a knitted scarf draped over the locations: fair-isle borders, stitched seams, knit texture over the lot
     const Ar = G.arch, B = G.bounds; let paths = '', icons = '';
+    const rad = (d) => d * Math.PI / 180, A0 = Ar.a0 + Ar.cap, A1 = Ar.a1 - Ar.cap, BW = 46;
+    const P = (r, a) => Ar.pt(r, a).map((v) => v.toFixed(1)).join(' ');
+    const arcD = (r, aa, ab) => `M${P(r, aa)} A${r} ${r} 0 0 1 ${P(r, ab)}`;
+    // fair-isle borders: cherry outside, pine green inside
+    paths += `<path d="${Ar.sector(Ar.ro, Ar.ro + BW, A0, A1)}" class="band out"/><path d="${Ar.sector(Ar.ri - BW, Ar.ri, A0, A1)}" class="band in"/>`;
+    { let zz = '', dots = '', xs = ''; const ro = Ar.ro + BW / 2, n = Math.round((A0 - A1) * rad(1) * ro / 30);
+      for (let i = 0; i <= n; i++) { const a = A0 - (A0 - A1) * i / n; zz += (i ? 'L' : 'M') + P(ro + (i % 2 ? -11 : 11), a); if (i % 2) dots += `M${P(ro + 15, a)}h0`; else dots += `M${P(ro - 15, a)}h0`; }
+      const ri = Ar.ri - BW / 2, m = Math.round((A0 - A1) * rad(1) * ri / 26);
+      for (let i = 0; i <= m; i++) { const a = A0 - (A0 - A1) * (i + .5) / (m + 1); const [x, y] = Ar.pt(ri, a); xs += `M${(x - 6).toFixed(1)} ${(y - 6).toFixed(1)}l12 12M${(x + 6).toFixed(1)} ${(y - 6).toFixed(1)}l-12 12`; }
+      paths += `<path d="${zz}" class="zig"/><path d="${dots}" class="dots"/><path d="${xs}" class="xst"/>`;
+      paths += `<path d="${arcD(Ar.ro + BW - 8, A0, A1)}" class="pipe"/><path d="${arcD(Ar.ro + 8, A0, A1)}" class="pipe"/><path d="${arcD(Ar.ri - 8, A0, A1)}" class="pipe"/><path d="${arcD(Ar.ri - BW + 8, A0, A1)}" class="pipe"/>`; }
+    // the spaces, the barn and the podium
     L.breath.forEach((col, ci) => col.forEach((r, ri) => {
       const c = Ar.cell(ci, ri); const acts = LW.BREATH[ci][ri];
-      paths += `<path d="${c.path}" class="cell${col.length < 4 ? ' short' : ''}"/>`;
+      paths += `<path d="${c.path}" class="cell${col.length < 4 ? ' short' : ''}${ci % 2 ? ' alt' : ''}"/>`;
       icons += at(c.x - 52, c.y - 30, 104, 60, 'rc', acts.map((a) => `<span class="ra">${F.act(a)}</span>`).join(''), '', `title="${esc(F.actTitle(acts))}"`);
     }));
     paths += `<path d="${Ar.startPath}" class="start"/>`;
     [0, 1, 2].forEach((k) => { paths += `<path d="${Ar.finish(k).path}" class="finish"/>`; });
-    paths += `<path d="${Ar.sector(Ar.ri, Ar.ro, Ar.a0 + Ar.cap, Ar.a1 - Ar.cap)}" class="outline"/>`;
+    // stitched seams between the spaces (running stitch, drawn once per seam)
+    { let seams = ''; const nC = L.breath.length, dA = (Ar.a0 - Ar.a1) / nC;
+      for (let ci = 0; ci <= nC; ci++) { const a = Ar.a0 - ci * dA; seams += `M${P(Ar.ri + 4, a)}L${P(Ar.ro - 4, a)}`; }
+      L.breath.forEach((col, ci) => { const aa = Ar.a0 - ci * dA, ab = aa - dA, hh = (Ar.ro - Ar.ri) / col.length; for (let k = 1; k < col.length; k++) seams += arcD(Ar.ro - k * hh, aa - .4, ab + .4); });
+      [1, 2].forEach((k) => { const r = Ar.ro - k * (Ar.ro - Ar.ri) / 3; seams += arcD(r, Ar.a1 - .3, Ar.a1 - Ar.cap + .3); });
+      seams += `M${P(Ar.ri + 4, Ar.a1 - Ar.cap)}L${P(Ar.ro - 4, Ar.a1 - Ar.cap)}M${P(Ar.ri + 4, Ar.a0 + Ar.cap)}L${P(Ar.ro - 4, Ar.a0 + Ar.cap)}`;
+      paths += `<path d="${seams}" class="seam"/>`; }
+    // knit texture: rows of V stitches following the curve, over the whole scarf
+    { let v = '', hi = ''; for (let r = Ar.ri - BW + 7; r < Ar.ro + BW - 4; r += 13) {
+        const n = Math.round((A0 - A1) * rad(1) * r / 15);
+        for (let i = 0; i < n; i++) { const a = rad(A0 - (A0 - A1) * (i + .5) / n); const tx = Math.sin(a), ty = Math.cos(a), nx = Math.cos(a), ny = -Math.sin(a);
+          const x = Ar.cx + r * nx, y = Ar.cy + r * ny;   // V points toward the centre
+          v += `M${(x - tx * 7 + nx * 6).toFixed(1)} ${(y - ty * 7 + ny * 6).toFixed(1)}L${(x - nx * 6).toFixed(1)} ${(y - ny * 6).toFixed(1)}L${(x + tx * 7 + nx * 6).toFixed(1)} ${(y + ty * 7 + ny * 6).toFixed(1)}`;
+          hi += `M${(x - tx * 6 + nx * 7).toFixed(1)} ${(y - ty * 6 + ny * 7).toFixed(1)}L${(x - tx * 1.5 + nx * 1).toFixed(1)} ${(y - ty * 1.5 + ny * 1).toFixed(1)}`; } }
+      paths += `<path d="${v}" class="knit"/><path d="${hi}" class="knit-hi"/>`; }
+    paths += `<path d="${Ar.sector(Ar.ri - BW, Ar.ro + BW, A0, A1)}" class="edge"/>`;
     h += `<svg class="arch" viewBox="${B.x0} ${B.y0} ${B.x1 - B.x0} ${B.y1 - B.y0}" width="${B.x1 - B.x0}" height="${B.y1 - B.y0}" style="left:${B.x0}px;top:${B.y0}px">${paths}</svg>` + icons;
     const [sx, sy] = Ar.startPos; h += at(sx - 70, sy - 70, 140, 140, 'rstart', `<b>Sleigh<br>Barn</b><small>start</small>`);
     [0, 1, 2].forEach((k) => { const [fx, fy] = Ar.finish(k).pos; h += at(fx - 70, fy - 50, 140, 100, 'rfin', `<span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span>`); });
-    h += at(Ar.cx - 210, Ar.cy - Ar.ri + 26, 420, 56, 'plaque', `${ico('Sail')} Sleigh Route`);
+    h += at(Ar.cx - 210, Ar.cy - Ar.ri + 70, 420, 56, 'plaque', `${ico('Sail')} Sleigh Route`);
   }
   // Elves on the Shelf
   {
@@ -462,12 +493,13 @@ function renderBoard() {
   const Ar = G.arch; const sleds = {};
   S.players.forEach((P, p) => {
     if (P.kite.removed) return;
-    let cx, cy;
+    let cx, cy, rot = 0;
     if (P.kite.finished) [cx, cy] = Ar.finish(Math.min(2, S.finished.indexOf(p))).pos;
     else if (P.kite.col === 0) [cx, cy] = Ar.startPos;
     else { const c = Ar.cell(P.kite.col - 1, P.kite.row); cx = c.x; cy = c.y; }
+    if (!P.kite.finished) rot = 90 - Math.atan2(Ar.cy - cy, cx - Ar.cx) * 180 / Math.PI;   // nose along the arch, toward the podium
     const key = Math.round(cx) + ',' + Math.round(cy); const k = sleds[key] = (sleds[key] || 0) + 1;
-    const d = node('piece sled', cx - 30 + (k - 1) * 14, cy - 30 + (k - 1) * 16, 0, 0, piece('sled', P.key, 46)); d.style.zIndex = 12; d.title = `${pname(p)}’s sled`; d.dataset.k = 'kite-' + p; d.dataset.snd = 'slide'; add(d);
+    const d = node('piece sled', cx - 30 + (k - 1) * 14, cy - 30 + (k - 1) * 16, 0, 0, `<span class="sledturn" style="transform:rotate(${rot.toFixed(1)}deg) scaleX(-1)">${piece('sled', P.key, 46)}</span>`); d.style.zIndex = 12; d.title = `${pname(p)}’s sled`; d.dataset.k = 'kite-' + p; d.dataset.snd = 'slide'; add(d);
   });
   // Elves on the Shelf
   for (const row of [4, 7, 9]) S.flight[row].forEach((o, j) => { if (o === null) return; const s = G.shelf.spot(row, j); const d = node('piece shelfelf', s.x + 8, s.y - 22, 0, 0, piece('elf', S.players[o].key, 80)); d.style.zIndex = 12; d.dataset.k = `fl-${row}-${j}`; d.dataset.snd = 'place'; d.title = `${pname(o)}’s Elf on the Shelf`; add(d); });
@@ -476,7 +508,7 @@ function renderBoard() {
   S.players.forEach((P, p) => {
     const k = multN[P.mult] = (multN[P.mult] || 0) + 1; const same = S.players.filter((Q) => Q.mult === P.mult).length;
     const deg = M.ang[P.mult] * 180 / Math.PI + 90 + (k - 1 - (same - 1) / 2) * 3.2;
-    const d = node(`needle ${pcls(p)}`, M.cx, M.cy, 0, 0, '<i></i>'); d.style.setProperty('--len', (M.R + 18 - (k - 1) * 16) + 'px');
+    const d = node(`needle ${pcls(p)}`, M.cx, M.cy, 0, 0, '<i></i>'); d.style.setProperty('--len', (M.R - 50 - (k - 1) * 14) + 'px');
     d.style.transform = `rotate(${deg}deg)`; d.title = `${pname(p)}: Cheer Meter ${LW.MULT_LABEL[P.mult]}`; d.style.zIndex = 13;
     const was = prevNeedle[p]; if (was !== undefined && Math.abs(was - deg) > 0.5) { d.animate([{ transform: `rotate(${was}deg)` }, { transform: `rotate(${deg + (deg > was ? 4 : -4)}deg)`, offset: .8 }, { transform: `rotate(${deg}deg)` }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)' }); snd('slide'); }
     prevNeedle[p] = deg; add(d);

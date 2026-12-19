@@ -25,12 +25,21 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 #static { pointer-events: none; }
 #static .locwrap, #static .rc, #static .shelfspot { pointer-events: auto; }
 /* Sleigh Route arch: ring-wedge spaces drawn as one SVG, icons laid over each space's centre */
-.arch { overflow: visible; pointer-events: none; filter: drop-shadow(5px 9px 0 rgba(36,39,44,.3)); }
-.arch .cell { fill: #FBF6E8; stroke: var(--ink); stroke-width: 2.5; }
-.arch .cell.short { fill: #EADFC2; }
-.arch .start { fill: var(--brand-cherry); stroke: var(--ink); stroke-width: 3; }
-.arch .finish { fill: var(--brand-lemon); stroke: var(--ink); stroke-width: 3; }
-.arch .outline { fill: none; stroke: var(--ink); stroke-width: 6; }
+.arch { overflow: visible; pointer-events: none; filter: drop-shadow(4px 8px 3px rgba(30,36,60,.35)); }
+/* the Sleigh Route as a knitted scarf: cream and oatmeal wool, fair-isle borders, running-stitch seams */
+.arch .cell { fill: #F6EEDC; } .arch .cell.alt { fill: #F1E6CF; }
+.arch .cell.short { fill: #E4EAD6; } .arch .cell.short.alt { fill: #DCE4CC; }
+.arch .start { fill: #C8343A; } .arch .finish { fill: #F4CF4A; }
+.arch .band.out { fill: #B8333A; } .arch .band.in { fill: #2F6B4A; }
+.arch .zig { fill: none; stroke: #FBF6E8; stroke-width: 5; stroke-linejoin: round; }
+.arch .dots { stroke: #F4CF4A; stroke-width: 7; stroke-linecap: round; }
+.arch .xst { stroke: #FBF6E8; stroke-width: 3.5; stroke-linecap: round; }
+.arch .pipe { fill: none; stroke: #FBF6E8; stroke-width: 2.5; stroke-dasharray: 9 7; stroke-linecap: round; opacity: .85; }
+.arch .seam { fill: none; stroke: #A3473E; stroke-width: 3.2; stroke-dasharray: 10 8; stroke-linecap: round; opacity: .75; }
+.arch .knit { fill: none; stroke: rgba(92,58,34,.13); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.arch .knit-hi { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 1.4; stroke-linecap: round; }
+.arch .edge { fill: none; stroke: rgba(36,39,44,.55); stroke-width: 2.5; }
+.sledturn { display: inline-block; transform-origin: 50% 60%; }
 #static > .rc { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 0 4px; }
 .rc .ra { display: inline-flex; align-items: center; } .rc .ico { width: 36px; height: 36px; } .rc .num { font: 700 25px/1 var(--font-num); margin-left: 1px; }
 #static > .rstart { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--paper-hi); pointer-events: none; }
@@ -68,12 +77,13 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 .gauge svg { overflow: visible; }
 .gauge .bezel { fill: var(--brand-cherry); stroke: var(--ink); stroke-width: 6; }
 .gauge .face { fill: var(--paper-hi); stroke: var(--ink); stroke-width: 4; }
-.gauge .band { fill: none; stroke-width: 60; }
+.gauge .band { fill: none; stroke-width: 84; }
 .gauge .sub { font-size: 15px; }
 .gauge .rim { fill: none; stroke: var(--ink); stroke-width: 4; }
 .gauge .tick { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; } .gauge .tick.minor { stroke-width: 3; }
-.gauge .unlock { fill: var(--brand-lemon); stroke: var(--ink); stroke-width: 4; }
-.gauge .num { font: 400 32px/1 var(--font-display); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.gauge .unlock { font: 400 26px/1 var(--font-ui); fill: var(--brand-lemon); stroke: var(--ink); stroke-width: 2px; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
+.gauge .num { font: 400 38px/1 var(--font-display); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.gauge .num.lt { fill: #FBF6E8; }
 .gauge .num.start { font: 700 24px/1 var(--font-ui); fill: var(--ink-soft); }
 .gauge .title { font: 400 44px/1 var(--font-display); fill: var(--brand-cherry); text-anchor: middle; }
 .gauge .sub { font: 600 20px/1 var(--font-ui); fill: var(--ink-soft); text-anchor: middle; letter-spacing: .06em; }
