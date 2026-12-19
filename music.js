@@ -1,66 +1,105 @@
-/* LIGHTWARD background music: phase-aware playlists with crossfades and ducking under big effects. */
+/* The Claus Contingency · MusicManager: plays the Suno soundtrack from /audio/ with crossfades between moods.
+ *
+ *   title    → audio/title-theme.mp3                                  (title screen and setup; loops)
+ *   workshop → audio/workshop-loop-1.mp3, audio/workshop-loop-2.mp3   (main game; the two alternate, crossfading)
+ *   rush     → audio/final-year-rush.mp3                              (Christmas Eve, the sixth night; loops)
+ *   victory  → audio/victory-fanfare.mp3                              (Christmas Morning scoring; plays once)
+ *
+ * A file is only ever requested if audio/manifest.json lists it as present, so a missing track never produces a
+ * network error or a console message: the mood is simply silent. After dropping files into /audio/, mark them
+ * true in audio/manifest.json (or run: python3 tools/audio-manifest.py, which does it for you).
+ * Music plays through plain <audio> elements; it starts on the first click / tap / key press (browser rule).
+ */
 (function () {
 'use strict';
-const LISTS = {
-  bonfire: ['bonfire1', 'breath1', 'bonfire2', 'breath2'],
-  weaver: ['weaver1', 'weaver2'],
-  consumption: ['consumption1', 'consumption2'],
-  end: ['lastlight1', 'lastlight2'],
+const DIR = 'audio/';
+const MOODS = {
+  title: { tracks: ['title-theme.mp3'], loop: true },
+  workshop: { tracks: ['workshop-loop-1.mp3', 'workshop-loop-2.mp3'], loop: true },
+  rush: { tracks: ['final-year-rush.mp3'], loop: true },
+  victory: { tracks: ['victory-fanfare.mp3'], loop: false },
 };
-const FADE = 3.5;           // seconds of crossfade
-const MIN_DWELL = 15000;    // don't switch moods more often than this (ms)
-let vol = 0.8, muted = false;
-try { const s = JSON.parse(localStorage.getItem('lightward-music') || '{}'); if (typeof s.vol === 'number') vol = s.vol; muted = !!s.muted; } catch (e) {}
-function persist() { try { localStorage.setItem('lightward-music', JSON.stringify({ vol, muted })); } catch (e) {} }
+// older mood names the game may still send
+const MOOD_ALIAS = { bonfire: 'workshop', weaver: 'workshop', consumption: 'workshop', end: 'victory' };
+const FADE = 2.5;            // seconds of crossfade
+const KEY = 'claus-music';
 
-let started = false, mood = null, wantMood = 'bonfire', moodSince = 0, idx = {}, cur = null, duckUntil = 0, duckLevel = 1;
+let vol = 0.6, muted = false;
+try { const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('lightward-music') || '{}'); if (typeof s.vol === 'number') vol = s.vol; muted = !!s.muted; } catch (e) {}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify({ vol, muted })); } catch (e) {} }
+
+// which files exist: read once from the manifest (a missing or bad manifest just means "none yet")
+let have = null;
+const haveP = fetch(DIR + 'manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+  .then((m) => { have = new Set(Object.keys(m || {}).filter((k) => m[k] === true)); tick(); });
+
+let started = false, mood = null, wantMood = 'title', idx = {}, cur = null, duckUntil = 0, duckLevel = 1;
 const decks = [];
-function deck() { const a = new Audio(); a.preload = 'auto'; a.volume = 0; const d = { a, g: 0, target: 0, rate: 0 }; a.addEventListener('ended', () => { if (d === cur) next(); }); decks.push(d); return d; }
-
-function pick(m) { const l = LISTS[m]; idx[m] = ((idx[m] === undefined ? Math.floor(Math.random() * l.length) - 1 : idx[m]) + 1) % l.length; return l[idx[m]]; }
+function deck() {
+  const a = new Audio(); a.preload = 'auto'; a.volume = 0;
+  const d = { a, g: 0, target: 0, rate: 0, name: '' };
+  a.addEventListener('ended', () => { if (d === cur) onEnded(); });
+  a.addEventListener('error', () => { d.target = 0; if (d === cur) cur = null; });   // a bad file: stay silent
+  decks.push(d); return d;
+}
+function available(m) { const M = MOODS[m]; return M && have ? M.tracks.filter((t) => have.has(t)) : []; }
+function pick(m) { const l = available(m); if (!l.length) return null; idx[m] = ((idx[m] === undefined ? -1 : idx[m]) + 1) % l.length; return l[idx[m]]; }
+function fadeOutCurrent() { if (cur) { cur.target = 0; cur.rate = 1 / FADE; } cur = null; }
 function playTrack(name) {
   const d = decks.find((x) => x !== cur && x.g < 0.02) || deck();
-  d.a.src = 'music/' + name + '.mp3'; d.a.currentTime = 0; d.g = 0; d.target = 1; d.rate = 1 / FADE;
+  d.name = name; d.handing = false; d.a.src = DIR + name; d.a.currentTime = 0; d.g = 0; d.target = 1; d.rate = 1 / FADE;
   const p = d.a.play(); if (p && p.catch) p.catch(() => {});
   if (cur) { cur.target = 0; cur.rate = 1 / FADE; }
   cur = d;
 }
-function next() { if (!started) return; playTrack(pick(mood)); }
-function setMood(m) {
-  wantMood = m;
+function onEnded() {
   if (!started) return;
-  if (m === mood) return;
-  if (mood && performance.now() - moodSince < MIN_DWELL && m !== 'end') return; // checked again on the next tick
-  mood = m; moodSince = performance.now(); playTrack(pick(m));
+  const M = MOODS[mood];
+  if (M && M.loop) { const n = pick(mood); if (n) playTrack(n); } else { fadeOutCurrent(); }
 }
-// crossfade engine
-let last = performance.now();
+function apply() {
+  if (!started || have === null) return;
+  if (wantMood === mood) return;
+  mood = wantMood;
+  const n = pick(mood);
+  if (n) playTrack(n); else fadeOutCurrent();   // no file for this mood yet: let the last one fade away
+}
+function setMood(m) { wantMood = MOOD_ALIAS[m] || m; apply(); }
+
+// crossfade engine: volumes glide toward their targets; a looping mood hands over to its next track before the end
+let last = performance.now(), raf = 0;
 function tick() {
+  cancelAnimationFrame(raf); clearTimeout(raf);
   const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
-  if (started && wantMood !== mood) setMood(wantMood);
-  const duckT = now < duckUntil ? 0.35 : 1; duckLevel += (duckT - duckLevel) * Math.min(1, dt * (duckT < duckLevel ? 8 : 1.5));
+  if (started && wantMood !== mood) apply();
+  const duckT = now < duckUntil ? 0.4 : 1; duckLevel += (duckT - duckLevel) * Math.min(1, dt * (duckT < duckLevel ? 8 : 1.5));
+  let busy = false;
   for (const d of decks) {
-    if (d.g !== d.target) { d.g += Math.sign(d.target - d.g) * d.rate * dt; if (Math.abs(d.target - d.g) < d.rate * dt) d.g = d.target; }
+    if (d.g !== d.target) { busy = true; d.g += Math.sign(d.target - d.g) * d.rate * dt; if (Math.abs(d.target - d.g) < d.rate * dt) d.g = d.target; }
     if (d.g <= 0 && d.target === 0 && !d.a.paused) d.a.pause();
     d.a.volume = Math.max(0, Math.min(1, d.g * (muted ? 0 : vol) * duckLevel));
-    // start the next track before this one ends so they overlap
-    if (d === cur && d.a.duration && d.a.currentTime > d.a.duration - FADE && !d.handing) { d.handing = true; next(); setTimeout(() => (d.handing = false), FADE * 1000 + 500); }
+    if (!d.a.paused) busy = true;
+    const M = MOODS[mood];
+    if (d === cur && M && M.loop && d.a.duration && d.a.currentTime > d.a.duration - FADE && !d.handing) { d.handing = true; const n = pick(mood); if (n) playTrack(n); }
   }
-  requestAnimationFrame(tick);
+  if (busy || duckLevel < 0.99) raf = requestAnimationFrame(tick); else raf = setTimeout(tick, 500);
 }
-requestAnimationFrame(tick);
-function start() { if (started || muted) return; started = true; setMood(wantMood); }
-['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, start, { passive: true }));
+function start() { if (started || muted) return; started = true; haveP.then(() => { apply(); tick(); }); }
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, start, { passive: true }));
 
-window.MUSIC = {
-  _state() { return { started, mood, decks: decks.map((d) => ({ src: d.a.src.split('/').pop(), t: +d.a.currentTime.toFixed(1), v: +d.a.volume.toFixed(2), paused: d.a.paused })) }; },
+const MusicManager = {
+  tracks: MOODS,
   setMood,
-  duck(ms) { duckUntil = Math.max(duckUntil, performance.now() + (ms || 1500)); },
+  duck(ms) { duckUntil = Math.max(duckUntil, performance.now() + (ms || 1500)); tick(); },
   get muted() { return muted; },
   get started() { return started; },
-  start() { muted = false; persist(); started = false; start(); },
   get vol() { return vol; },
-  setMuted(m) { muted = m; persist(); if (!m) start(); },
-  setVol(v) { vol = v; persist(); },
+  get available() { return have ? [...have] : []; },
+  start() { muted = false; persist(); start(); tick(); },
+  setMuted(m) { muted = !!m; persist(); if (!muted) start(); tick(); },
+  setVol(v) { vol = Math.max(0, Math.min(1, +v)); persist(); tick(); },
+  _state() { return { started, mood, wantMood, have: have && [...have], decks: decks.map((d) => ({ name: d.name, t: +d.a.currentTime.toFixed(1), v: +d.a.volume.toFixed(2), paused: d.a.paused })) }; },
 };
+window.MusicManager = MusicManager;
+window.MUSIC = MusicManager;   // the name the game code uses
 })();

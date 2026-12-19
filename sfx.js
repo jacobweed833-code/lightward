@@ -1,116 +1,154 @@
-/* LIGHTWARD sound effects: every sound is synthesised live with the Web Audio API (no audio files). */
+/* The Claus Contingency · SoundManager: tactile holiday foley, synthesised live with the Web Audio API.
+ *
+ * Game code only ever calls SFX.play('<key>'). Each key is either synthesised (the default) or played from a
+ * file: put a path in SOUND_FILES below (e.g. ribbon: 'audio/sfx/ribbon.mp3') and that key switches to the file,
+ * with the synth kept as a fallback until the file has loaded (or if it fails). No game code changes.
+ * Every play gets a random +/-4% pitch so repeats never sound mechanical.
+ *
+ * Foley keys:  hover · click · flick · ribbon · thud · bells · chord · fanfare
+ * Effect keys: slide (sled runners) · flutter (Elf hop) · burn (Cheer sparkle) · moth (Elf to the attic)
+ *              rattle / land (Claw Machine dice) · lose
+ * Legacy aliases kept for older call sites: place→click, card→flick, tile→flick, light→ribbon, chime→bells,
+ *              consume→flick, win→fanfare
+ */
 (function () {
 'use strict';
+// --- swap any key to a recorded file here (paths relative to index.html); leave empty to synthesise ---
+const SOUND_FILES = {
+  // hover: 'audio/sfx/hover.mp3',
+  // ribbon: 'audio/sfx/ribbon.mp3',
+};
+const ALIAS = { place: 'click', card: 'flick', tile: 'flick', light: 'ribbon', chime: 'bells', consume: 'flick', win: 'fanfare' };
+const KEY = 'claus-sfx';
+
 let ctx = null, master = null, noiseBuf = null;
 let vol = 0.7, muted = false;
-try { const s = JSON.parse(localStorage.getItem('lightward-sfx') || '{}'); if (typeof s.vol === 'number') vol = s.vol; muted = !!s.muted; } catch (e) {}
-function persist() { try { localStorage.setItem('lightward-sfx', JSON.stringify({ vol, muted })); } catch (e) {} }
+try { const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('lightward-sfx') || '{}'); if (typeof s.vol === 'number') vol = s.vol; muted = !!s.muted; } catch (e) {}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify({ vol, muted })); } catch (e) {} }
 
 function init() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return true; }
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-  ctx = new AC();
+  try { ctx = new AC(); } catch (e) { return false; }
   master = ctx.createGain(); master.gain.value = muted ? 0 : vol;
   const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   master.connect(comp); comp.connect(ctx.destination);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  loadFiles();
   return true;
 }
-// browsers only allow sound after the first click or key press
-['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, init, { once: false, passive: true }));
+// browsers allow audio only after a click, tap or key press: unlock on the first one (and resume if suspended)
+['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, init, { passive: true }));
 const ready = () => ctx && ctx.state === 'running' && !muted;
 const R = (a, b) => a + Math.random() * (b - a);
 
-function noise(t, dur, opts) {
-  const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-  const f = ctx.createBiquadFilter(); f.type = opts.type || 'bandpass'; f.Q.value = opts.q || 1;
-  f.frequency.setValueAtTime(opts.f0, t); if (opts.f1) f.frequency.exponentialRampToValueAtTime(opts.f1, t + dur);
-  const g = ctx.createGain(); const a = opts.a || 0.01, peak = opts.gain || 0.5;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f); f.connect(g); g.connect(opts.out || master);
-  src.start(t, Math.random()); src.stop(t + dur + 0.05);
-  return g;
-}
-function tone(t, dur, opts) {
-  const o = ctx.createOscillator(); o.type = opts.type || 'sine';
-  o.frequency.setValueAtTime(opts.f0, t);
-  if (opts.path) for (const [dt, f] of opts.path) o.frequency.exponentialRampToValueAtTime(f, t + dt);
-  else if (opts.f1) o.frequency.exponentialRampToValueAtTime(opts.f1, t + dur);
-  const g = ctx.createGain(); const a = opts.a || 0.005, peak = opts.gain || 0.3;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  let node = o;
-  if (opts.vib) { const l = ctx.createOscillator(); l.frequency.value = opts.vib[0]; const lg = ctx.createGain(); lg.gain.value = opts.vib[1]; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + 0.05); }
-  if (opts.filter) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = opts.filter; f.Q.value = opts.fq || 2; o.connect(f); node = f; }
-  node.connect(g); g.connect(opts.out || master);
-  o.start(t); o.stop(t + dur + 0.05);
-}
-function crackle(t, dur, n, gain) {
-  for (let i = 0; i < n; i++) {
-    const tt = t + Math.pow(Math.random(), 1.6) * dur;
-    noise(tt, R(0.006, 0.03), { f0: R(1500, 5000), q: R(2, 8), gain: gain * R(0.3, 1), a: 0.001 });
+// --- recorded files (optional) ---
+const buffers = {};
+function loadFiles() {
+  for (const [k, url] of Object.entries(SOUND_FILES)) {
+    fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((ab) => ab && ctx.decodeAudioData(ab)).then((b) => { if (b) buffers[k] = b; }).catch(() => {});
   }
 }
+function playFile(k, p) {
+  const s = ctx.createBufferSource(); s.buffer = buffers[k]; s.playbackRate.value = p;
+  s.connect(master); s.start();
+}
 
-const SFX = {
-  // a Fire token is placed: soft "fwump" as the space catches, then crackling
-  light() {
+// --- synthesis building blocks (every frequency is multiplied by p, the per-play pitch jitter) ---
+function noise(t, dur, o) {
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const f = ctx.createBiquadFilter(); f.type = o.type || 'bandpass'; f.Q.value = o.q || 1;
+  f.frequency.setValueAtTime(o.f0, t); if (o.f1) f.frequency.exponentialRampToValueAtTime(o.f1, t + dur);
+  const g = ctx.createGain(); const a = o.a || 0.01, peak = o.gain || 0.5;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(o.out || master);
+  src.start(t, Math.random()); src.stop(t + dur + 0.05);
+}
+function tone(t, dur, o) {
+  const osc = ctx.createOscillator(); osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(o.f0, t);
+  if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t + dur);
+  const g = ctx.createGain(); const a = o.a || 0.005, peak = o.gain || 0.3;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(o.out || master); osc.start(t); osc.stop(t + dur + 0.05);
+}
+// a small bell: a few inharmonic partials with a quick strike and a long, soft ring
+function bell(t, f, gain, len) {
+  const top = ctx.sampleRate * 0.42;   // keep every partial under the Nyquist limit
+  [[1, 1], [2.76, .42], [5.4, .2], [8.93, .08]].forEach(([m, g]) => { if (f * m < top) tone(t, len * (1.2 - m * .06), { f0: f * m, gain: gain * g, a: 0.002 }); });
+  noise(t, 0.03, { f0: Math.min(f * 4, top), q: 3, gain: gain * .5, a: 0.001 });
+}
+
+const SYN = {
+  // subtle hover tick: a tiny dry wooden tick, barely there
+  hover(p) { const t = ctx.currentTime; tone(t, 0.025, { f0: 2400 * p, f1: 1900 * p, gain: 0.035, type: 'triangle', a: 0.001 }); },
+  // crisp wooden toy click: two knocks of a small hardwood piece
+  click(p) {
     const t = ctx.currentTime;
-    noise(t, 0.7, { type: 'lowpass', f0: 180, f1: 2400, q: 0.8, gain: 0.55, a: 0.06 });
-    tone(t, 0.35, { f0: 110, f1: 55, gain: 0.25, a: 0.02 });
-    noise(t + 0.1, 1.4, { type: 'bandpass', f0: 900, q: 0.6, gain: 0.12, a: 0.2 });
-    crackle(t + 0.08, 1.4, 26, 0.35);
+    tone(t, 0.045, { f0: 880 * p, f1: 620 * p, gain: 0.26, type: 'triangle', a: 0.001 }); noise(t, 0.03, { f0: 2600 * p, q: 2.5, gain: 0.2, a: 0.001 });
+    tone(t + 0.05, 0.035, { f0: 1180 * p, f1: 900 * p, gain: 0.1, type: 'triangle', a: 0.001 });
   },
-  // a vanity goes up: big whoosh, a low boom and a glittering shimmer
-  burn() {
+  // soft cardstock / wrapping-paper flick: a brushed swish that opens up, with a papery tick at the end
+  flick(p) { const t = ctx.currentTime; noise(t, 0.16, { f0: 1400 * p, f1: 4800 * p, q: 0.8, gain: 0.2, a: 0.02 }); noise(t + 0.13, 0.04, { f0: 3200 * p, q: 2, gain: 0.1, a: 0.002 }); },
+  // ribbon snap / pop for a Bow: a tight high snap then a little satin pop
+  ribbon(p) {
     const t = ctx.currentTime;
-    noise(t, 1.1, { type: 'bandpass', f0: 250, f1: 4200, q: 0.7, gain: 0.7, a: 0.15 });
-    tone(t + 0.05, 0.9, { f0: 95, f1: 38, gain: 0.45, a: 0.03 });
-    for (let i = 0; i < 9; i++) tone(t + 0.25 + i * R(0.05, 0.09), R(0.25, 0.5), { f0: R(2200, 5200), gain: 0.06, type: 'triangle' });
-    crackle(t + 0.15, 1.6, 40, 0.4);
+    noise(t, 0.05, { f0: 5200 * p, f1: 2200 * p, q: 1.6, gain: 0.32, a: 0.001 });
+    tone(t + 0.035, 0.09, { f0: 520 * p, f1: 980 * p, gain: 0.2, type: 'sine', a: 0.004 }); tone(t + 0.04, 0.12, { f0: 1560 * p, gain: 0.05, type: 'sine' });
   },
-  // a Greywing flies into the Lamp: wingbeats, then a tiny moth scream
-  moth() {
-    const t = ctx.currentTime;
-    for (let i = 0; i < 7; i++) noise(t + i * 0.045, 0.035, { f0: 600, q: 1.2, gain: 0.18, a: 0.004 });
-    const s = t + 0.32;
-    tone(s, 0.62, { type: 'sawtooth', f0: 1500, path: [[0.07, 2900], [0.32, 2500], [0.6, 900]], gain: 0.13, a: 0.02, vib: [34, 140], filter: 2400, fq: 1.5 });
-    tone(s, 0.62, { type: 'square', f0: 1520, path: [[0.07, 2950], [0.32, 2480], [0.6, 880]], gain: 0.04, a: 0.02, vib: [31, 120], filter: 3600, fq: 3 });
-    tone(s + 0.66, 0.2, { type: 'sawtooth', f0: 2600, f1: 1200, gain: 0.07, vib: [40, 160], filter: 2400 });
-    noise(s + 0.1, 0.9, { type: 'bandpass', f0: 500, f1: 3000, q: 0.8, gain: 0.25, a: 0.1 });
-    crackle(s + 0.2, 0.9, 18, 0.3);
+  // soft thud for an invalid action: muffled, low, never harsh
+  thud(p) { const t = ctx.currentTime; tone(t, 0.14, { f0: 150 * p, f1: 90 * p, gain: 0.3, type: 'sine', a: 0.003 }); noise(t, 0.08, { type: 'lowpass', f0: 420 * p, q: 0.7, gain: 0.18, a: 0.002 }); },
+  // warm vintage sleigh bells: a small handful of jingles, each bell a little different
+  bells(p) { const t = ctx.currentTime; for (let i = 0; i < 6; i++) bell(t + i * R(0.045, 0.075), R(2350, 3100) * p, 0.05 * (1 - i * 0.1), 0.45); },
+  // cozy music-box / brass chord for a Christmas Tree milestone: a rolled major chord, music-box on top of soft brass
+  chord(p) {
+    const t = ctx.currentTime; const root = 392 * p;   // G
+    [1, 1.26, 1.5, 2].forEach((m, i) => { tone(t + i * 0.06, 1.1, { f0: root * m * 2, gain: 0.07, type: 'sine', a: 0.003 }); tone(t + i * 0.06, 0.9, { f0: root * m * 4.01, gain: 0.02, type: 'sine', a: 0.002 }); });
+    [1, 1.26, 1.5].forEach((m) => tone(t + 0.02, 0.8, { f0: root * m / 2, gain: 0.05, type: 'sawtooth', a: 0.06, out: brassOut() }));
   },
-  // a Greywing flutters across
-  flutter() { const t = ctx.currentTime; for (let i = 0; i < 16; i++) noise(t + i * 0.055, 0.04, { f0: R(500, 800), q: 1.2, gain: 0.14 * (1 - i / 20), a: 0.005 }); },
-  // a Greywing reaches its Flight space
-  chime() { const t = ctx.currentTime; [1319, 1760, 2637].forEach((f, i) => tone(t + i * 0.07, 0.9, { f0: f, gain: 0.08, type: 'sine' })); },
-  // wooden piece set down
-  place() {
-    const t = ctx.currentTime; const f = R(520, 760);
-    tone(t, 0.09, { f0: f, f1: f * 0.7, gain: 0.32, type: 'triangle' });
-    tone(t, 0.05, { f0: f * 2.7, gain: 0.08 });
-    noise(t, 0.03, { f0: 3000, q: 1.5, gain: 0.18, a: 0.001 });
+  // end-of-game fanfare: a brass flourish up the chord, music box and sleigh bells over it
+  fanfare(p) {
+    const t = ctx.currentTime; const root = 262 * p;
+    [[0, 1], [0.14, 1.26], [0.28, 1.5], [0.42, 2], [0.7, 2]].forEach(([dt, m], i) => tone(t + dt, i === 4 ? 1.4 : 0.32, { f0: root * m, gain: 0.08, type: 'sawtooth', a: 0.03, out: brassOut() }));
+    [2, 2.52, 3, 4].forEach((m, i) => tone(t + 0.7 + i * 0.05, 1.6, { f0: root * m * 2, gain: 0.05, type: 'sine', a: 0.003 }));
+    for (let i = 0; i < 8; i++) bell(t + 0.7 + i * 0.06, R(2400, 3100) * p, 0.035, 0.5);
   },
-  // marker slides along a track
-  slide() { const t = ctx.currentTime; noise(t, 0.22, { f0: 1800, f1: 900, q: 1.2, gain: 0.1, a: 0.03 }); tone(t + 0.2, 0.05, { f0: R(700, 900), gain: 0.12, type: 'triangle' }); },
-  // a card is dealt or moves
-  card() { const t = ctx.currentTime; noise(t, 0.2, { f0: 900, f1: 4200, q: 0.9, gain: 0.3, a: 0.015 }); noise(t + 0.17, 0.04, { f0: 2500, q: 2, gain: 0.15, a: 0.002 }); },
-  // a tile is taken
-  tile() { const t = ctx.currentTime; tone(t, 0.07, { f0: R(300, 380), gain: 0.25, type: 'triangle' }); noise(t, 0.05, { f0: 1200, q: 1, gain: 0.15, a: 0.002 }); },
-  // the dice rattle
-  rattle() { const t = ctx.currentTime; for (let i = 0; i < 10; i++) { const tt = t + i * R(0.05, 0.11); tone(tt, 0.05, { f0: R(900, 1700), gain: 0.12, type: 'triangle' }); noise(tt, 0.025, { f0: 3500, q: 2, gain: 0.1, a: 0.001 }); } },
-  land() { const t = ctx.currentTime; tone(t, 0.08, { f0: 700, f1: 500, gain: 0.25, type: 'triangle' }); tone(t + 0.09, 0.05, { f0: 900, gain: 0.1, type: 'triangle' }); },
-  win() { const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.08, 0.5, { f0: f, gain: 0.12, type: 'triangle' })); },
-  lose() { const t = ctx.currentTime; [330, 262, 196].forEach((f, i) => tone(t + i * 0.12, 0.45, { f0: f, f1: f * 0.94, gain: 0.12, type: 'triangle' })); },
-  // the Bonfire shifts and old tiles burn away
-  consume() { const t = ctx.currentTime; noise(t, 1.8, { type: 'lowpass', f0: 300, f1: 900, q: 0.5, gain: 0.5, a: 0.3 }); tone(t, 1.5, { f0: 60, f1: 40, gain: 0.3, a: 0.2 }); crackle(t + 0.2, 1.6, 34, 0.3); },
+  // sled runners on snow
+  slide(p) { const t = ctx.currentTime; noise(t, 0.26, { f0: 1700 * p, f1: 900 * p, q: 1.1, gain: 0.09, a: 0.04 }); tone(t + 0.22, 0.05, { f0: 760 * p, gain: 0.08, type: 'triangle' }); },
+  // an Elf's little hops
+  flutter(p) { const t = ctx.currentTime; for (let i = 0; i < 3; i++) { tone(t + i * 0.32, 0.06, { f0: 620 * p, f1: 980 * p, gain: 0.08, type: 'triangle' }); noise(t + i * 0.32 + 0.05, 0.04, { f0: 1800 * p, q: 1.5, gain: 0.07 }); } },
+  // a delivery scoring Cheer: a bright little sparkle
+  burn(p) { const t = ctx.currentTime; [1568, 1976, 2349, 3136].forEach((f, i) => tone(t + i * 0.05, 0.4, { f0: f * p, gain: 0.05, type: 'sine' })); },
+  // an Elf leaving for the attic
+  moth(p) { const t = ctx.currentTime; tone(t, 0.5, { f0: 900 * p, f1: 1500 * p, gain: 0.06, type: 'sine', a: 0.05 }); this.flutter(p); },
+  rattle(p) { const t = ctx.currentTime; for (let i = 0; i < 10; i++) { const tt = t + i * R(0.05, 0.11); tone(tt, 0.05, { f0: R(900, 1700) * p, gain: 0.12, type: 'triangle' }); } },
+  land(p) { const t = ctx.currentTime; tone(t, 0.08, { f0: 700 * p, f1: 500 * p, gain: 0.25, type: 'triangle' }); tone(t + 0.09, 0.05, { f0: 900 * p, gain: 0.1, type: 'triangle' }); },
+  lose(p) { const t = ctx.currentTime; [330, 262, 196].forEach((f, i) => tone(t + i * 0.12, 0.45, { f0: f * p, f1: f * 0.94 * p, gain: 0.1, type: 'triangle' })); },
 };
+// brass: a sawtooth through a warm low-pass, so it reads as a soft horn section rather than a buzzer
+let brass = null;
+function brassOut() { if (!brass) { brass = ctx.createBiquadFilter(); brass.type = 'lowpass'; brass.frequency.value = 1400; brass.Q.value = 0.8; brass.connect(master); } return brass; }
 
-window.SFX = {
-  play(name) { try { if (!ready() || !SFX[name]) return; SFX[name](); } catch (e) { console.warn(e); } },
+const gate = {};
+const SoundManager = {
+  keys: Object.keys(SYN).concat(Object.keys(ALIAS)),
+  files: SOUND_FILES,
+  play(name, opts) {
+    try {
+      if (!ready()) return;
+      const k = ALIAS[name] || name; if (!SYN[k] && !buffers[k]) return;
+      const now = ctx.currentTime, minGap = k === 'hover' ? 0.05 : 0.03; if (gate[k] && now - gate[k] < minGap) return; gate[k] = now;
+      const p = (opts && opts.pitch) || (1 + R(-0.04, 0.04));
+      if (buffers[k]) playFile(k, p); else SYN[k](p);
+    } catch (e) { /* sound must never break the game */ }
+  },
   get muted() { return muted; },
   get vol() { return vol; },
-  setMuted(m) { muted = m; if (master) master.gain.value = muted ? 0 : vol; persist(); },
-  setVol(v) { vol = v; if (master && !muted) master.gain.value = vol; persist(); },
+  setMuted(m) { muted = !!m; persist(); if (master) master.gain.value = muted ? 0 : vol; },
+  setVol(v) { vol = Math.max(0, Math.min(1, +v)); persist(); if (master) master.gain.value = muted ? 0 : vol; },
+  unlock: init,
 };
+window.SoundManager = SoundManager;
+window.SFX = SoundManager;   // the name the game code uses
 })();

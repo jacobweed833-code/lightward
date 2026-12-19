@@ -37,7 +37,7 @@ async def run(p, speed, state, seconds, undo=False, switch=False):
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     await pg.goto(URL); await pg.wait_for_timeout(900)
     await pg.evaluate(SETUP)
-    await pg.click('#title .tb.main')
+    await pg.wait_for_selector('#title .tb.main'); await pg.wait_for_timeout(400); await pg.evaluate("document.querySelector('#title .tb.main').click()")
     bad = []; rests = 0; t = 0; k = 0
     while t < seconds * 1000:
         k += 1
@@ -60,7 +60,7 @@ async def run(p, speed, state, seconds, undo=False, switch=False):
         over = await pg.evaluate("!!(LWAPP.S && LWAPP.S.over)")
         if over: break
     # let everything finish, then the final checks
-    for _ in range(200):
+    for _ in range(600):   # long AI stretches at Normal can take a while to settle
         if not await pg.evaluate("LWAPP.busy"): break
         await pg.wait_for_timeout(100)
     await pg.wait_for_timeout(300)

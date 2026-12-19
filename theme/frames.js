@@ -27,11 +27,11 @@ const BADGE = { Deploy_Greywings: '<circle cx="25" cy="25" r="6" fill="var(--bra
 function ico(name, opts) {
   opts = opts || {}; const id = iconId(name); const cls = opts.cls || 'ico';
   if (!opts.line) {
-    if (STK[id]) return `<svg class="${cls} stk" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}stk/${STK[id]}_sticker.webp" x="-2" y="-2" width="36" height="36"/></svg>`;
-    if (id === 'Greywing' || id === 'Flight_placement') return `<svg class="${cls} stk" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-2" y="-2" width="36" height="36"/>${id === 'Flight_placement' ? '<path d="M3 29 H29" stroke="var(--brand-cocoa)" stroke-width="3" stroke-linecap="round"/>' : ''}</svg>`;
-    if (BADGE[id]) return `<svg class="${cls} stk" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-3" y="-3" width="31" height="31"/>${BADGE[id]}</svg>`;
+    if (STK[id]) return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}stk/${STK[id]}_sticker.webp" x="-2" y="-2" width="36" height="36"/></svg>`;
+    if (id === 'Greywing' || id === 'Flight_placement') return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-2" y="-2" width="36" height="36"/>${id === 'Flight_placement' ? '<path d="M3 29 H29" stroke="var(--brand-cocoa)" stroke-width="3" stroke-linecap="round"/>' : ''}</svg>`;
+    if (BADGE[id]) return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-3" y="-3" width="31" height="31"/>${BADGE[id]}</svg>`;
   }
-  return `<svg class="${cls}${opts.mono ? '' : ' colour c-' + id.replace(/[^A-Za-z0-9_-]/g, '')}" aria-hidden="true"><use href="#${id}"/></svg>`;
+  return `<svg class="${cls}${opts.mono ? '' : ' colour c-' + id.replace(/[^A-Za-z0-9_-]/g, '')}" data-i="${id}" aria-hidden="true"><use href="#${id}"/></svg>`;
 }
 const RES_NOUN = /Glims|Favour|Tribute|Sail|Bone-dice|Masks|Dewgems|Glowmurals|Wax|Exchanges|Greywings|Foresee|Draw Tribute|Fulfil Tribute|Take tiles|Flight placement|Clean/;
 // one action as icon + amount, e.g. ["Glims", 4] → cookie 4

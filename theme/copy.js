@@ -131,6 +131,85 @@ C.exact = { 'The Last Light': 'Christmas Morning', 'Final scoring': 'Final scori
   // phase banners once the night prefix is stripped (renderStatus)
   'The Bonfire': 'Wrapping', 'The Omen': 'Open the Advent Window', 'Year End': 'Nightly Report', 'Tile Draft': 'Gift Swap', 'Consumption': 'Down the Chimney', 'Replenish': 'Restock', Setup: 'Setup' };
 
+// ---- tooltips: short, scannable explanations for every icon and board area (Stage 5) ----
+// Icon tips are keyed by the icon's sprite id. Format "Name: what it does".
+C.iconTips = {
+  Favour: 'Cheer: scored by delivering toys. On Christmas Morning the bigger of Cheer and Belief counts half.',
+  Tribute: 'Belief: scored by answering letters and by letter sets. On Christmas Morning the bigger of Cheer and Belief counts half.',
+  Glims: 'Cookies: spend them at the Bargain Basement or bet them at the Claw Machine.',
+  Wax: 'Milk: a scarcer supply. The Bargain Basement sells it for 7 Cookies.',
+  'Bone-dice': 'Teddy Bear: a toy. Wrap a present holding one to deliver it (its track +1, score that number in Cheer).',
+  Masks: 'Doll: a toy. Wrap a present holding one to deliver it (its track +1, score that number in Cheer).',
+  Dewgems: 'Train Set: a toy. Wrap a present holding one to deliver it (its track +1, score that number in Cheer).',
+  Glowmurals: 'Tin Robot: a toy. Wrap a present holding one to deliver it (its track +1, score that number in Cheer).',
+  Wild: 'Wild: counts as any toy.', Wild_token: 'Wild: counts as any toy.', Any: 'Any: any toy or colour.',
+  Greywing: 'Elf: your crew. Dispatch Elves to North Pole locations to build Pull there.',
+  Deploy_Greywings: 'Dispatch Elves: put that many Elves onto locations.',
+  Gain_Greywings: 'Hire Elves: add that many Elves to your Toy Sack.',
+  Influence: 'Pull: your Elves at a location. Spend Pull there (up to 4) for that level’s reward, then return that many Elves.',
+  Lantern: 'Christmas Tree: the first to spend Pull at 5 places gets one. Trees score on Christmas Morning: 1→2, 2→4, 3→6, 4→10, 5+→12.',
+  Sail: 'Sled: move your sled that many spaces along the Sleigh Route and take the space you stop on. The first three sleds home score 15, 10 and 5.',
+  Multiplier: 'Cheer Meter: every toy delivered winds it up. At 4, 6 and 8 it unlocks more of each toy track action.',
+  Flight_placement: 'Elf on the Shelf: an Elf goes on a shelf space and you take that space’s reward. Higher shelves open as your Cheer Meter rises.',
+  Draw_Tribute_card: 'Open a letter: take a Letter to Santa into your Mailbag.',
+  Fulfil_Tribute_card: 'Answer a letter: hand over the toys it needs to score its Belief and bonus.',
+  Reset_Tribute_row: 'Fresh mail: refill the row of open letters.',
+  Take_tiles_from_draft_row: 'Pick from the Gift Table: take presents into your Stocking.',
+  Clean_Ash_Pit: 'Dig through the Re-Gift Bin: take back a present of one toy, and the rest of that toy is cleared out.',
+  Move_Vanities: 'Move Toys: move toys between the presents on your Chimney Grid.',
+  Exchanges: 'Trade at the Bargain Basement rate: 4 Teddy Bears = 2 Dolls = 1 Train Set = 1 Tin Robot.',
+  Patronage: 'Sponsor: a lasting bonus that stays with you.',
+  Preacher: 'Crew action: dispatch up to 3 Elves, travel through places where you have Pull, and spend Pull there.',
+  Foresee: 'Sneak Peek: look at an upcoming Advent window.',
+  peek: 'Peek token: marks an Advent window you have looked at.',
+  Vision: 'Mall Santa: hire one into a Santa Chair (A to C) for an ongoing ability.',
+  First_Player_token: 'Jingle Bell: whoever holds it goes first.', Take_First_Player_token: 'Take the Jingle Bell: you go first.',
+  Consumption: 'Down the Chimney: at night’s end your grid shifts the way your ribbon points; the 3 presents pushed off go to the Re-Gift Bin.',
+  Replenish: 'Restock: refill 1 to 9 spaces from your Stocking.',
+  Bonfire: 'Chimney Grid: your 3×3 grid of presents.',
+  bow: 'Bow: wrap a space on your Chimney Grid. Three Bows a night; they make your ribbon.',
+  'advent-star': 'Advent Calendar: one window opens each night with a twist for everyone.',
+  'regift-bin': 'Re-Gift Bin: presents that went down the chimney, sorted by toy.',
+  clock: 'Countdown: nights left until Christmas Morning.',
+  bulb: 'C9 bulbs: the score track. Your pieces mark your Cheer and your Belief.',
+  tailwind: 'Tailwind: the first sleds past it earn Cheer.',
+};
+C.boardTips = {
+  track: (toy, lvls) => `${toy} track: deliver a ${toy.replace(/s$/, '')} to move it up and score that number in Cheer; you may then use this action. Cheer Meter ${lvls}.`,
+  trackLv: (n, what) => `Cheer Meter ${n}+: ${what}. Use it right after delivering this toy.`,
+  shelf: (n) => `Shelf ${n}: Elves go here once your Cheer Meter reaches ${n}. Each space gives its reward; the night’s end bonus pays at the end of the night.`,
+  shelfSpot: 'Elf on the Shelf space: its reward is taken when an Elf lands here.',
+  letters: 'Letters to Santa: the deck. Opening a letter draws from here.',
+  letterRow: (n) => `Open letter ${n}: answer it by handing over the toys it needs.`,
+  deadLetters: 'Dead letters: letters cleared from the row.',
+  mallDeck: 'Mall Santas: the deck. Hire one into a Santa Chair (A to C).',
+  giftRow: (n) => `Gift Table, row ${n}: presents you can pick into your Stocking.`,
+  bin: (toy) => `Re-Gift Bin: ${toy} presents that went down the chimney.`,
+  meter: 'Cheer Meter: every toy delivered winds your needle up. The ★ stops unlock a toy track level (4, 6 and 8).',
+  string: 'C9 bulb string: the score track. Your wooden pieces mark your Cheer and your Belief.',
+  countdown: 'Countdown: nights left until Christmas Morning.',
+  phase: (name) => `Tonight’s order: ${name}. The bell marks where the night is up to.`,
+  start: 'Sleigh Barn: every sled starts here.',
+  finish: (place, pts) => `${place} home: ${pts} Cheer or Belief.`,
+  loc: (name, lines) => `${name}: ${lines}.`,
+  chair: (s) => `Santa Chair ${s}: a hired Mall Santa sits here and its ability is yours. A new hire can bump the Mall Santa in its slot along (A → B → C).`,
+  vslot: (s) => `Slot ${s}: lines up with Santa Chair ${s} beside your board.`,
+  sack: 'Toy Sack: your Cookies, Milk, toys, Elves, Christmas Trees, Peek tokens and the presents in your Stocking.',
+  market: 'Bargain Basement: buy toys and Milk for Cookies, or trade toys at the rates shown.',
+  rules: 'How a night works, in order. Open “How to play” for the full rules.',
+};
+C.quickstart = {
+  title: 'How to play in one minute', skip: 'Skip', next: 'Next', back: 'Back', done: 'Let’s go!', again: 'Quick start',
+  dontShow: 'Don’t show this again',
+  steps: [
+    ['Santa’s missing. Christmas is still on.', 'Six nights, Dec 19 to Christmas Eve. Wrap presents on your Chimney Grid, send Elves around the North Pole, and score <b>Cheer</b> (delivering toys) and <b>Belief</b> (answering letters). Most points on Christmas Morning saves Christmas.'],
+    ['Three Bows make a line', 'Each night you place <b>3 Bows</b> on your 3×3 Chimney Grid, one at a time. Each Bow wraps a present: a toy on it is delivered (Cheer), an Elf on it goes to the Shelf, then you take the present’s actions. All three must lie in <b>one straight line</b>: a row, a column or a diagonal. That line is your <b>ribbon</b>.'],
+    ['Down the Chimney', 'At night’s end your grid <b>shifts the way your ribbon points</b>: a row shifts it right, a column shifts it down, and a diagonal lets you choose. The 3 presents pushed off the edge go down the chimney into the Re-Gift Bin, and you Restock the empty spaces from your Stocking.'],
+    ['The bigger pile counts half', 'On Christmas Morning, add your letter sets to Belief, then <b>halve whichever is bigger, Cheer or Belief</b>. Christmas Trees add to Cheer, and the two piles make your total. Balance pays: a 40 / 40 beats a 90 / 10.'],
+  ],
+};
+
 root.THEME_COPY = C;
 if (typeof module !== 'undefined') module.exports = C;
 })(typeof window !== 'undefined' ? window : globalThis);
+

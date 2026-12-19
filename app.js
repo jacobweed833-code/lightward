@@ -99,7 +99,7 @@ const STATS = { accepted: 0, refused: 0 };
 function humanChoose(i) {
   // refuse while the screen is still catching up, and anything that is not a live option of the live decision
   if (!S || !S.pending || !isMine(S.pending.p) || DIR.busy || !(i >= 0 && i < S.pending.opts.length)) { STATS.refused++; return; }
-  STATS.accepted++;
+  STATS.accepted++; SFX.play('click');   // the wooden click of picking the piece up
   const p = S.pending.p; lastAct = { p, target: S.pending.opts[i].target };
   if (NET) { LW.choose(S, i); NET.record(i, p); hlTarget = null; step(p); return; }
   hist.push(JSON.stringify(S)); if (hist.length > 400) hist.shift();
@@ -132,6 +132,7 @@ function seatPicker(defaults, kinds) {
 }
 const logoSVG = (id, cls) => `<svg class="${cls || ''}" aria-label="${esc(C.brand.name)}" role="img"><use href="#${id}"/></svg>`;
 function showSetup() {
+  MUSIC.setMood('title');
   const m = $('#setup'); m.innerHTML = ''; m.classList.add('on');
   const d = el('div', 'dialog wide');
   d.innerHTML = `<div class="dtitle">${logoSVG('logo-hud', 'dlogo')}</div><h2>${esc(C.ui.setupTitle)}</h2>`;
@@ -149,6 +150,7 @@ function showSetup() {
     S = LW.newGame({ seed: (Math.random() * 1e9) | 0, players: ps }); fxSeen = 0; hideDice(true); resetDiff(); staticKey = '';
     viewP = Math.max(0, S.players.findIndex((P) => !P.ai));
     pendingFit = true; step();
+    setTimeout(() => quickStart(), 900);   // first game only (and never again once dismissed)
   };
   m.appendChild(d);
 }
@@ -301,7 +303,8 @@ function fitBoard() {
 // ------------------------------------------------------------------ hover zoom for cards, tiles and locations
 function zoomable(node, html, w) {
   if (matchMedia('(hover: none)').matches) return;
-  node.addEventListener('mouseenter', (e) => { const z = $('#zoom'); z.innerHTML = `<div class="zf" style="width:${w}px">${typeof html === 'function' ? html() : html}</div>`; z.style.display = 'block'; placeZoom(e); });
+  node.dataset.zoom = 1;   // the tooltip layer shows this node's tip as a caption under the enlarged card instead
+  node.addEventListener('mouseenter', (e) => { const z = $('#zoom'); const inner = node.querySelector('[title], [data-tip]'); const cap = node.dataset.tip || node.title || (inner && (inner.dataset.tip || inner.title)) || ''; z.innerHTML = `<div class="zf" style="width:${w}px">${typeof html === 'function' ? html() : html}</div>${cap ? `<div class="zcap">${tipHTML(cap)}</div>` : ''}`; z.style.display = 'block'; placeZoom(e); });
   node.addEventListener('mousemove', placeZoom);
   node.addEventListener('mouseleave', () => { $('#zoom').style.display = 'none'; });
 }
@@ -320,7 +323,7 @@ function render() {
   if (!S) return;
   const rt0 = performance.now(); RSTAT.n++;
   renderedSig = sigOf(S);
-  if (window.MUSIC) MUSIC.setMood(S.over ? 'end' : ({ omen: 'weaver', yearEnd: 'weaver', consumption: 'consumption', draft: 'consumption', replenish: 'consumption' })[S.phase] || 'bonfire');
+  if (window.MUSIC) MUSIC.setMood($('#title') ? 'title' : S.over ? 'victory' : S.year >= 6 ? 'rush' : 'workshop');
   document.body.classList.toggle('my-turn', !!myDecision());
   autoTray();
   renderStatus(); renderBoard(); renderPrompt(); renderOffer(); renderPlayers(); renderTray(); renderLog();
@@ -430,7 +433,7 @@ function renderStatic() {
   // toy track actions: four cards side by side from the top left
   ['rose', 'violet', 'ivory', 'teal'].forEach((c, k) => {
     const t = C.tracks[c], x = G.cards.x(k);
-    h += at(x, G.cards.y, 410, 0, `trackcard r-${c}`, `<div class="th"><i class="roundel">${ico(VAN_ICON[c])}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
+    h += at(x, G.cards.y, 410, 0, `trackcard r-${c}`, `<div class="th" data-tip="${esc(C.boardTips.track(T.toy(c), '4, 6 and 8 unlock the levels below'))}"><i class="roundel">${ico(VAN_ICON[c])}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl" data-tip="${esc(C.boardTips.trackLv([4, 6, 8][k], l))}"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
   });
   // Cheer Meter gauge
   {
@@ -451,7 +454,7 @@ function renderStatic() {
       if (i === 1 || i === 5 || i === 9) { const [ux, uy] = P2(A[i], M.R - BH - 22); g += `<text x="${ux.toFixed(1)}" y="${uy.toFixed(1)}" class="unlock">★</text>`; }
     }
     g += `<text x="${FR}" y="${FR - 190}" class="title">Cheer Meter</text><text x="${FR}" y="${FR - 164}" class="sub">every toy delivered winds it up</text><text x="${FR}" y="${FR - 146}" class="sub">★ stops unlock a track level</text>`;
-    h += at(M.cx - FR, M.cy - FR, FR * 2, FR * 2, 'gauge', `<svg viewBox="0 0 ${FR * 2} ${FR * 2}" width="${FR * 2}" height="${FR * 2}">${g}</svg>`);
+    h += at(M.cx - FR, M.cy - FR, FR * 2, FR * 2, 'gauge', `<svg viewBox="0 0 ${FR * 2} ${FR * 2}" width="${FR * 2}" height="${FR * 2}">${g}</svg>`, '', `data-tip="${esc(C.boardTips.meter)}"`);
   }
   // C9 score string: the socket of every bulb sits on the wire; every bulb lit; the score printed on every fifth bulb
   {
@@ -506,8 +509,8 @@ function renderStatic() {
       paths += `<path d="${v}" class="knit"/><path d="${hi}" class="knit-hi"/>`; }
     paths += `<path d="${Ar.sector(Ar.ri - BW, Ar.ro + BW, A0, A1)}" class="edge"/>`;
     h += `<svg class="arch" viewBox="${B.x0} ${B.y0} ${B.x1 - B.x0} ${B.y1 - B.y0}" width="${B.x1 - B.x0}" height="${B.y1 - B.y0}" style="left:${B.x0}px;top:${B.y0}px">${paths}</svg>` + icons;
-    const [sx, sy] = Ar.startPos; h += at(sx - 70, sy - 70, 140, 140, 'rstart', `<b>Sleigh<br>Barn</b><small>start</small>`);
-    [0, 1, 2].forEach((k) => { const [fx, fy] = Ar.finish(k).pos; h += at(fx - 70, fy - 50, 140, 100, 'rfin', `<span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span>`); });
+    const [sx, sy] = Ar.startPos; h += at(sx - 70, sy - 70, 140, 140, 'rstart', `<b>Sleigh<br>Barn</b><small>start</small>`, '', `data-tip="${esc(C.boardTips.start)}"`);
+    [0, 1, 2].forEach((k) => { const [fx, fy] = Ar.finish(k).pos; h += at(fx - 70, fy - 50, 140, 100, 'rfin', `<span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span>`, '', `data-tip="${esc(C.boardTips.finish(['1st', '2nd', '3rd'][k], [15, 10, 5][k]))}"`); });
     h += at(Ar.cx - 210, Ar.cy - Ar.ri + 70, 420, 56, 'plaque', `${ico('Sail')} Sleigh Route`);
   }
   // Elves on the Shelf
@@ -516,7 +519,7 @@ function renderStatic() {
     h += at(Sh.x0, Sh.y0 - 96, 520, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
     for (const row of [9, 7, 4]) {
       const y = Sh.rowY(row), x0 = Sh.colX(row); const fd = L.flight_data.find((f) => f.row === row);
-      h += at(x0, y - 6, Sh.label - 10, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`);
+      h += at(x0, y - 6, Sh.label - 10, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`, '', `data-tip="${esc(C.boardTips.shelf(row))}"`);
       h += at(x0 + Sh.label - 8, y + Sh.size + 2, 6 * Sh.sp + 14, 20, 'plank', '');
       for (let j = 0; j < 6; j++) { const s = Sh.spot(row, j); const acts = LW.FLIGHT[row][j]; h += at(s.x, s.y, s.w, s.h, 'shelfspot', acts.map((a) => F.act(a)).join(''), '', `title="${esc(F.actTitle(acts))}"`); }
       if (fd) h += at(x0 + Sh.label - 8, y + Sh.size + 30, 6 * Sh.sp + 14, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
@@ -524,24 +527,31 @@ function renderStatic() {
   }
   // Letters to Santa, Mall Santa deck, Gift Table, Re-Gift Bin
   const lab = { Draw: 'Letters', Discard: 'Dead letters' };
-  for (const k of ['Draw', '1', '2', '3', '4', 'Discard']) { const r = G.trib.rect(k); h += at(r.x, r.y, r.w, r.h, 'slotline card', `<span>${esc(lab[k] || '')}</span>`); }
+  for (const k of ['Draw', '1', '2', '3', '4', 'Discard']) { const r = G.trib.rect(k); const tip = k === 'Draw' ? C.boardTips.letters : k === 'Discard' ? C.boardTips.deadLetters : C.boardTips.letterRow(k); h += at(r.x, r.y, r.w, r.h, 'slotline card', `<span>${esc(lab[k] || '')}</span>`, '', `data-tip="${esc(tip)}"`); }
   h += at(G.trib.x0, G.trib.y0 - 72, 520, 56, 'plaque left', `${ico('Draw_Tribute_card')} Letters to Santa`);
-  h += at(VIS.x, VIS.y, VIS.w, VIS.h, 'slotline', '<span>Mall Santas</span>');
-  for (let r = 0; r < 3; r++) { for (let i = 0; i < 5; i++) { const c = G.draft.rect(r, i); h += at(c.x + 3, c.y + 3, c.w - 6, c.h - 6, 'slotline tile', ''); } const c = G.draft.rect(r, 0); h += at(c.x - 64, c.y + 40, 52, 52, 'rownum', `<span>${r + 1}</span>`); }
+  h += at(VIS.x, VIS.y, VIS.w, VIS.h, 'slotline', '<span>Mall Santas</span>', '', `data-tip="${esc(C.boardTips.mallDeck)}"`);
+  for (let r = 0; r < 3; r++) { for (let i = 0; i < 5; i++) { const c = G.draft.rect(r, i); h += at(c.x + 3, c.y + 3, c.w - 6, c.h - 6, 'slotline tile', '', '', `data-tip="${esc(C.boardTips.giftRow(r + 1))}"`); } const c = G.draft.rect(r, 0); h += at(c.x - 64, c.y + 40, 52, 52, 'rownum', `<span>${r + 1}</span>`, '', `data-tip="${esc(C.boardTips.giftRow(r + 1))}"`); }
   h += at(G.draft.x0 + 130, G.draft.y0 - 72, 460, 56, 'plaque left', `${ico('Take_tiles_from_draft_row')} Gift Table`);
-  for (const c of ['rose', 'violet', 'ivory', 'teal', 'wild']) { const r = G.ash.rect(c); h += at(r.x, r.y, r.w, r.h, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c])}</i>`); }
+  for (const c of ['rose', 'violet', 'ivory', 'teal', 'wild']) { const r = G.ash.rect(c); h += at(r.x, r.y, r.w, r.h, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c])}</i>`, '', `data-tip="${esc(C.boardTips.bin(c === 'wild' ? 'Wild' : T.toy(c)))}"`); }
   h += at(G.ash.x0 - 380, G.ash.y0 + 60, 360, 56, 'plaque', `${ico('regift-bin')} Re-Gift Bin`);
   // below the board: tonight's work order
   const PH_ICON = ['clock', 'advent-star', 'bow', 'Flight_placement', 'Consumption', 'Take_tiles_from_draft_row', 'Replenish'];
-  for (let i = 0; i < 7; i++) { const [x, y] = G.phase(i); h += at(x - 50, y - 50, 100, 100, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`); if (i) h += at(x - 73, y - 18, 24, 36, 'chev', '›'); }
+  for (let i = 0; i < 7; i++) { const [x, y] = G.phase(i); h += at(x - 50, y - 50, 100, 100, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`, '', `data-tip="${esc(C.boardTips.phase(C.phaseTrack[i]))}"`); if (i) h += at(x - 73, y - 18, 24, 36, 'chev', '›'); }
   // North Pole locations (the shuffled map is fixed for the whole game)
-  S.locs.forEach((Lc, i) => { const cell = L.locations[i]; h += at(bx(cell[0]), byy(cell[1]), 300, 300, 'locwrap', F.locHTML(Lc.loc), '', `data-i="${i}"`); });
+  S.locs.forEach((Lc, i) => { const cell = L.locations[i]; h += at(bx(cell[0]), byy(cell[1]), 300, 300, 'locwrap', F.locHTML(Lc.loc), '', `data-i="${i}" data-tip="${esc(locTip(Lc.loc))}"`); });
   st.innerHTML = h;
   st.querySelectorAll('.locwrap').forEach((n, i) => { const d = S.locs[i].loc; zoomable(n, () => F.locHTML(d), 420); });
 }
 
 // which Re-Gift Bin a present belongs in (shared by the board and the chimney slide)
 const binOf = (id) => { const c = DATA.tiles[id].colours[0]; return L.ash[c] ? c : 'wild'; };
+// a location's tooltip: its name and what each Pull level gives
+function locTip(d) {
+  const D = DATA.locations[d];
+  if (!Array.isArray(D.levels)) return C.boardTips.loc(C.locations[d], 'spend Pull here to choose among its actions');
+  const lines = D.levels.map((acts, lv) => `Pull ${lv + 1}: ${acts[0][0] === 'text' ? T(acts[0][1]) + (acts[1] ? ' + ' + F.actTitle([acts[1]]) : '') : F.actTitle(acts)}`);
+  return C.boardTips.loc(C.locations[d], d === 15 ? 'spend X Pull to take X of its actions' : lines.join(' · '));
+}
 function renderBoard() {
   renderStatic();
   const layer = $('#layer'); layer.innerHTML = '';
@@ -549,7 +559,7 @@ function renderBoard() {
   const node = (cls, x, y, w, h, html) => { const d = el('div', cls, html); Object.assign(d.style, { left: x + 'px', top: y + 'px' }); if (w) d.style.width = w + 'px'; if (h) d.style.height = h + 'px'; return d; };
   // below the board: countdown and the Advent calendar (Dec 19 has no window, then one window per night)
   const A = G.adv, CD = G.count;
-  add(node('countdown', CD.x, CD.y, CD.w, CD.h, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`));
+  add(node('countdown', CD.x, CD.y, CD.w, CD.h, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`)).dataset.tip = C.boardTips.countdown;
   const y1 = node('omen first', A.x(0), A.y, A.w, A.h, `<b>${esc(C.night(1))}</b><span>No Advent window tonight</span>`); if (S.year === 1) y1.classList.add('now'); add(y1);
   S.omens.forEach((o, i) => {
     const d = node('omen', A.x(i + 1), A.y, A.w, A.h, scaled(F.adventHTML(o, i + 2), ADV[0], ADV[1], A.w, A.h));
@@ -700,7 +710,7 @@ function renderPrompt() {
 // ------------------------------------------------------------------ title screen
 let titleRAF = 0, titleBoot = false;
 function showTitle(opts) {
-  opts = opts || {};
+  opts = opts || {}; MUSIC.setMood('title');
   let t = $('#title'); if (t) t.remove();
   t = el('div'); t.id = 'title'; t.className = 'cloth';
   t.innerHTML = `<canvas></canvas><div class="mark">${logoSVG("logo-full", "tlogo")}<nav></nav></div>`;
@@ -962,6 +972,7 @@ function slideToBin(a, bin, html, dir, k) {
     const tx = b.left + b.width / 2 - (a.left + a.width / 2), ty = b.top + b.height * .55 - (a.top + a.height / 2);
     frames.push({ transform: `translate(${tx * .55 + ox}px,${ty * .55 + oy - 60}px) scale(${(1 + s) / 2}) rotate(-6deg)`, opacity: 1, offset: .66 }, { transform: `translate(${tx}px,${ty}px) scale(${s})`, opacity: .9, offset: .94 }, { transform: `translate(${tx}px,${ty + 6}px) scale(${s * .96})`, opacity: 0 });
   } else frames.push({ transform: `translate(${ox * 1.6}px,${oy * 1.6}px) scale(.9)`, opacity: 0 });
+  setTimeout(() => SFX.play('flick'), k * 90 * ANIM);
   return new Promise((res) => {
     const an = g.animate(frames, { duration: bin && DIR.juice ? 900 : 420, delay: k * 90 * ANIM, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'both' });
     an.onfinish = () => { g.remove(); if (bin && DIR.juice) { bin.animate([{ scale: 1 }, { scale: 1.05, offset: .35 }, { scale: 1 }], { duration: 200 }); snd('tile'); } res(); };
@@ -1111,7 +1122,7 @@ async function handoff(p, prevP) {
   const dur = mine ? DIR.ms('hand') : DIR.ms('handAI');
   b.getAnimations().forEach((a) => a.cancel());
   b.animate([{ transform: 'translate(-50%,-140%) rotate(-3deg)', opacity: 0 }, { transform: 'translate(-50%,0) rotate(-1deg)', opacity: 1, offset: .18 }, { transform: 'translate(-50%,0) rotate(-1deg)', opacity: 1, offset: .78 }, { transform: 'translate(-50%,-140%) rotate(1deg)', opacity: 0 }], { duration: dur / ANIM, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
-  if (mine) SFX.play('chime');
+  SFX.play('bells');
   markActing(p);
   await DIR.wait(dur * 0.55);   // play resumes while the ribbon lifts away
 }
@@ -1122,7 +1133,7 @@ async function handoff(p, prevP) {
 // score warm up in turn, the new one holding a filament glow. Pure overlay: fixed-position, transform and opacity
 // only, so nothing on the page moves or reflows.
 let lastSnap = null, lastAct = null;
-const snapOf = () => S.players.map((P) => ({ c: P.favour, b: P.tribute, k: P.res.glims, m: P.res.wax }));
+const snapOf = () => S.players.map((P) => ({ c: P.favour, b: P.tribute, k: P.res.glims, m: P.res.wax, l: P.lanterns }));
 function stagePoint(x, y) { const r = $('#stage').getBoundingClientRect(); return [r.left + x * view.s, r.top + y * view.s]; }
 function actSource(p) {
   const a = lastAct;
@@ -1139,6 +1150,8 @@ const DELTA = [['c', 'Favour', 'Cheer'], ['b', 'Tribute', 'Belief'], ['k', 'Glim
 function showDeltas() {
   const now = snapOf(); const was = lastSnap; lastSnap = now;
   if (!was || was.length !== now.length || DIR.instant) return;
+  // a Christmas Tree placed: the music-box and brass milestone chord
+  if (now.some((v, p) => v.l < was[p].l)) { SFX.play('chord'); MUSIC.duck(1600); }
   now.forEach((v, p) => {
     const lines = DELTA.map(([key, icon, word]) => [v[key] - was[p][key], icon, word]).filter(([d]) => d);
     if (!lines.length) return;
@@ -1328,6 +1341,7 @@ function renderTray() {
   for (let s = 0; s < 3; s++) {
     const v = P.vis[s]; const d = el('div', 'chair' + (v ? ' full' : ''));
     d.innerHTML = v ? `<div class="mini">${F.msCardHTML(v.c, v.h)}</div><b>${'ABC'[s]}</b>` : `<span>Santa Chair</span><b>${'ABC'[s]}</b>`;
+    if (!v) d.dataset.tip = C.boardTips.chair('ABC'[s]);
     if (v) { const vp = F.visionParts(v.c, v.h); d.title = `Santa Chair ${'ABC'[s]} · ${vp.name}: ${vp.rule}`; zoomable(d, () => F.msCardHTML(v.c, v.h), 260); d.dataset.k = `vis-${p}-${s}-${v.c}`; }
     B.bind(d, 'v' + s); chairs.appendChild(d);
   }
@@ -1335,9 +1349,9 @@ function renderTray() {
   // the rooftop board
   const pb = el('div', `pboard ${pcls(p)}`);
   let h = `<div class="roof art" style="background-image:url(assets/board/SKY.webp)"></div>`;
-  h += ['A', 'B', 'C'].map((s, k) => `<div class="vslot" style="top:calc(${k} * (100% + 4px) / 3)"><b>${s}</b></div>`).join('');   // lines up with Santa Chairs A-C beside the board
-  h += `<div class="rules">${RULES_HTML}</div>`;
-  h += `<div class="market"><div class="lbl">Bargain Basement<small>buy · sell</small></div><div class="row">${['rose', 'violet', 'ivory', 'teal'].map((c) => `<span>${ico(VAN_ICON[c])}${C.toys[c].price}${ico('Glims', { cls: 'ck' })}</span>`).join('')}<span>${ico('Wax')}7${ico('Glims', { cls: 'ck' })}</span></div><div class="lbl">${ico('Exchanges', { line: true })} Trade</div><div class="row"><span>4${ico('Bone-dice')}</span><span class="eq">=</span><span>2${ico('Masks')}</span><span class="eq">=</span><span>1${ico('Dewgems')}</span><span class="eq">=</span><span>1${ico('Glowmurals')}</span></div></div>`;
+  h += ['A', 'B', 'C'].map((s, k) => `<div class="vslot" style="top:calc(${k} * (100% + 4px) / 3)" data-tip="${esc(C.boardTips.vslot(s))}"><b>${s}</b></div>`).join('');   // lines up with Santa Chairs A-C beside the board
+  h += `<div class="rules" data-tip="${esc(C.boardTips.rules)}">${RULES_HTML}</div>`;
+  h += `<div class="market" data-tip="${esc(C.boardTips.market)}"><div class="lbl">Bargain Basement<small>buy · sell</small></div><div class="row">${['rose', 'violet', 'ivory', 'teal'].map((c) => `<span>${ico(VAN_ICON[c])}${C.toys[c].price}${ico('Glims', { cls: 'ck' })}</span>`).join('')}<span>${ico('Wax')}7${ico('Glims', { cls: 'ck' })}</span></div><div class="lbl">${ico('Exchanges', { line: true })} Trade</div><div class="row"><span>4${ico('Bone-dice')}</span><span class="eq">=</span><span>2${ico('Masks')}</span><span class="eq">=</span><span>1${ico('Dewgems')}</span><span class="eq">=</span><span>1${ico('Glowmurals')}</span></div></div>`;
   h += `<div class="plate">${piece('crew', P.key, 0)}<div><h4>${esc(pname(p))}</h4><p>${esc(cc.tag)}</p></div></div>`;
   h += '<div class="chimney"><div class="grid">';
   for (let g = 0; g < 9; g++) { const cell = P.bf[g]; h += `<div class="flue cell${cell.fire ? ' lit' : ''}" data-g="${g}"><i>${LW.spaceNo(g)}</i>${cell.tile ? F.tileHTML(cell.tile, cell, P.key) : ''}</div>`; }
@@ -1345,7 +1359,7 @@ function renderTray() {
   h += '<span class="chev" style="left:97.4cqw;top:19cqw">›</span><span class="chev" style="left:97.4cqw;top:28.4cqw">›</span><span class="chev" style="left:97.4cqw;top:37.8cqw">›</span><span class="chev" style="left:71.6cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:81.2cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:90.8cqw;top:46.6cqw;transform:rotate(90deg)">›</span>';
   const peeks = Math.max(0, LW.omenTokMax(P) - P.omenTok.length);
   const res = (inner, n, small, t) => `<div class="res" title="${esc(t || '')}">${inner}<b>${n}</b>${small ? `<small>${small}</small>` : ''}</div>`;
-  h += `<div class="sleigh">${SLEIGH_SVG}<div class="sack"><h5>Toy Sack</h5>
+  h += `<div class="sleigh">${SLEIGH_SVG}<div class="sack"><h5 data-tip="${esc(C.boardTips.sack)}">Toy Sack</h5>
     ${res(piece('cookie', null, 0), P.res.glims, '', 'Cookies')}${res(piece('milk', null, 0), P.res.wax, '', 'Milk')}
     ${LW.COLOURS.map((c) => res(piece('toy-' + c, null, 0), P.res[c], '', T.toy(c))).join('')}
     ${res(piece('elf', P.key, 0), P.gw, `${P.gwGen} to<br>hire`, 'Elves in your Toy Sack')}${res(piece('tree', P.key, 0), P.lanterns, 'left', 'Christmas Trees left to place')}
@@ -1641,8 +1655,9 @@ function drawer(id, on) { const d = $(id); const open = on === undefined ? !d.cl
 function initHud() {
   $('#hudlogo').innerHTML = logoSVG('logo-hud');
   $('#hudlogo').onclick = () => showTitle({ resume: !!(S && !S.over && !NET) });
-  $('#rules').innerHTML = `<h3>How to play</h3><p class="lede">Santa's missing. Christmas is still on. Six nights, Dec 19 to Christmas Eve. Score Christmas Cheer by delivering toys and Belief by answering letters; on Christmas Morning the bigger pile counts half.</p><div class="pbrules">${RULES_HTML}</div>
+  $('#rules').innerHTML = `<button class="go qsopen">${esc(C.quickstart.again)}: ${esc(C.quickstart.title.toLowerCase())}</button><h3>How to play</h3><p class="lede">Santa's missing. Christmas is still on. Six nights, Dec 19 to Christmas Eve. Score Christmas Cheer by delivering toys and Belief by answering letters; on Christmas Morning the bigger pile counts half.</p><div class="pbrules">${RULES_HTML}</div>
     <h4>The board</h4><ul><li><b>C9 bulb string:</b> the score track round the edge. Your bulb marks your Cheer, your envelope your Belief; the string lights up to the best score on the table.</li><li><b>Cheer Meter:</b> each delivery moves your pointer up. At 4, 6 and 8 it unlocks more of each toy's track action (left).</li><li><b>Sleigh Route:</b> your sled's progress; tailwinds pay Cheer to the first sleds past them.</li><li><b>Elves on the Shelf:</b> heights 4, 7 and 9, open up to your Cheer Meter.</li><li><b>Re-Gift Bin:</b> presents sent down the chimney, sorted by toy.</li></ul>`;
+  $('#rules .qsopen').onclick = () => { drawer('#drawer-rules', false); quickStart(true); };
   document.querySelectorAll('[data-drawer]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); drawer(b.dataset.drawer); }; });
   document.querySelectorAll('.drawer .x').forEach((b) => { b.onclick = () => drawer('#' + b.closest('.drawer, .popover').id, false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.drawer.on, .popover.on').forEach((x) => drawer('#' + x.id, false)); });
@@ -1650,18 +1665,94 @@ function initHud() {
 }
 initHud();
 $('#btnUndo').onclick = undo;
+// ------------------------------------------------------------------ tooltips: fast, scannable explanations on hover (and tap)
+// Anything with a title or data-tip, and every icon, explains itself. Native titles are turned into this styled tip
+// (they appear after a long delay and can't be styled). Zoomable cards show the tip as a caption on the enlargement.
+function tipHTML(t) { const m = String(t).match(/^([^:.]{2,48}):\s+([\s\S]+)$/); return m ? `<b>${esc(m[1])}:</b> ${esc(m[2])}` : esc(t); }
+function iconTip(svg) { const id = svg.getAttribute('data-i'); if (!id) return ''; const t = C.iconTips[id]; if (t) return t; const n = T(id.replace(/_/g, ' ')); return n && n !== id ? n : ''; }
+{ const tip = el('div'); tip.id = 'tip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip);
+  let host = null, timer = 0, lastX = 0, lastY = 0, touchHide = 0;
+  const textOf = (n) => { if (n.matches('svg[data-i]')) return iconTip(n); if (n.hasAttribute('title')) { n.dataset.tip = n.getAttribute('title'); n.removeAttribute('title'); } return n.dataset.tip || ''; };
+  const findHost = (t) => { let n = t && t.closest ? t.closest('svg[data-i], [data-tip], [title]') : null; while (n && !textOf(n)) n = n.parentElement && n.parentElement.closest('svg[data-i], [data-tip], [title]'); return n; };
+  const place = () => { const r = tip.getBoundingClientRect(); let x = lastX + 16, y = lastY + 18; if (x + r.width > innerWidth - 8) x = lastX - r.width - 12; if (y + r.height > innerHeight - 8) y = lastY - r.height - 14; tip.style.transform = `translate(${Math.max(8, x)}px, ${Math.max(8, y)}px)`; };
+  const show = () => { if (!host || !host.isConnected) return hide(); const z = host.closest('[data-zoom]'); if (z && $('#zoom').style.display === 'block') return; const t = textOf(host); if (!t) return hide(); tip.innerHTML = tipHTML(t); tip.classList.add('on'); place(); };
+  const hide = () => { clearTimeout(timer); host = null; tip.classList.remove('on'); };
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const h = findHost(e.target); if (h === host) return; hide(); host = h; if (!h) return;
+    lastX = e.clientX; lastY = e.clientY; timer = setTimeout(show, 140);
+  }, { passive: true });
+  document.addEventListener('pointermove', (e) => { lastX = e.clientX; lastY = e.clientY; if (tip.classList.contains('on')) place(); }, { passive: true });
+  document.addEventListener('pointerout', (e) => { if (host && !host.contains(e.relatedTarget)) hide(); }, { passive: true });
+  // touch: a tap on something that is not itself a button shows its tip for a few seconds
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') { hide(); return; }
+    const h = findHost(e.target); if (!h || h.closest('button, .hot, .hotp, .ctile, .opt')) return;
+    host = h; lastX = e.clientX; lastY = e.clientY; show(); clearTimeout(touchHide); touchHide = setTimeout(hide, 2800);
+  }, { capture: true, passive: true });
+  addEventListener('wheel', hide, { passive: true }); }
+
+// ------------------------------------------------------------------ quick start: a one-minute "how to play", once, never in the way
+const QS_KEY = 'claus-quickstart-seen';
+function quickStart(force) {
+  let seen = false; try { seen = localStorage.getItem(QS_KEY) === '1'; } catch (e) {}
+  if (seen && !force) return;
+  const Q = C.quickstart; let i = 0;
+  const m = el('div', 'qs'); m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', Q.title);
+  const art = [
+    `<div class="qsart">${piece('crew', 'sallow', 64)}${ico('Favour')}<span>+</span>${ico('Tribute')}</div>`,
+    `<div class="qsart grid">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((g) => `<i class="${[2, 4, 6].includes(g) ? 'bow' : ''}">${[2, 4, 6].includes(g) ? ico('bow') : ''}</i>`).join('')}</div>`,
+    `<div class="qsart grid shift">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map((g) => `<i class="${g % 3 === 2 ? 'off' : ''}">${g % 3 === 2 ? ico('regift-bin', { line: true, mono: true }) : ''}</i>`).join('')}<b>→</b></div>`,
+    `<div class="qsart piles"><span class="pl c"><i style="height:90%"></i><em>½</em></span><span class="pl t"><i style="height:40%"></i></span></div>`,
+  ];
+  const draw = () => {
+    const [h, p] = Q.steps[i];
+    m.innerHTML = `<div class="qsbox"><div class="qshead"><small>${esc(Q.title)}</small><button class="qsx" aria-label="${esc(Q.skip)}">✕</button></div>${art[i]}<h3>${esc(h)}</h3><p>${p}</p>
+      <div class="qsdots">${Q.steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="qsnav"><label><input type="checkbox" class="qsno" checked> ${esc(Q.dontShow)}</label><span>${i ? `<button class="go alt qsback">${esc(Q.back)}</button>` : ''}<button class="go qsnext">${esc(i === Q.steps.length - 1 ? Q.done : Q.next)}</button></span></div></div>`;
+    m.querySelector('.qsx').onclick = close; m.querySelector('.qsnext').onclick = () => { if (i === Q.steps.length - 1) close(); else { i++; draw(); SFX.play('flick'); } };
+    const b = m.querySelector('.qsback'); if (b) b.onclick = () => { i--; draw(); SFX.play('flick'); };
+  };
+  const close = () => { const no = m.querySelector('.qsno'); try { if (!no || no.checked) localStorage.setItem(QS_KEY, '1'); } catch (e) {} m.classList.remove('on'); setTimeout(() => m.remove(), 250); document.removeEventListener('keydown', key); };
+  const key = (e) => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' || e.key === 'Enter') m.querySelector('.qsnext').click(); else if (e.key === 'ArrowLeft' && i) { i--; draw(); } };
+  document.addEventListener('keydown', key);
+  m.addEventListener('pointerdown', (e) => { if (e.target === m) close(); });
+  draw(); $('#app').appendChild(m); requestAnimationFrame(() => m.classList.add('on'));
+}
+
+// foley for the pointer: a faint tick when you move onto something you can choose, and a soft thud when you try
+// to act while the screen is still catching up (or on something that is not a live choice)
+{ const LIVE = '.hot, .hotp, .ctile, .opt, #hud .tool, .tb, .go, .pip, .chip';
+  let lastHover = null;
+  document.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const t = e.target.closest && e.target.closest(LIVE); if (t && t !== lastHover && !document.body.classList.contains('locked')) SFX.play('hover'); lastHover = t; }, { passive: true });
+  let lastThud = 0;
+  document.addEventListener('pointerdown', (e) => {
+    if (!document.body.classList.contains('locked') || !S || performance.now() - lastThud < 350) return;
+    const under = document.elementsFromPoint(e.clientX, e.clientY);
+    if (under.some((n) => n.matches && n.matches('.hot, .hotp, #decide .ctile, #decide .opt'))) { lastThud = performance.now(); SFX.play('thud'); }
+  }, { capture: true, passive: true }); }
 // Animation Speed: Normal / Fast / Instant. Changing it mid-move only changes how long the remaining beats take.
 { const pips = document.querySelectorAll('.speedctl .pip'); const sync = () => pips.forEach((b) => { const on = b.dataset.v === DIR.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   pips.forEach((b) => { b.onclick = () => { DIR.setMode(b.dataset.v); sync(); }; }); sync(); document.body.classList.toggle('anim-instant', DIR.instant); }
 $('#log').addEventListener('scroll', () => { const b = $('#log'); b.dataset.manual = (b.scrollTop + b.clientHeight < b.scrollHeight - 40) ? '1' : ''; }, { passive: true });
 $('#btnNew').onclick = () => { drawer('#settings', false); bump(); showSetup(); };
 $('#btnZoomFit').onclick = () => smoothFit();
-{ const b = $('#btnSound'), v = $('#vol'), fo = $('#follow');
-  const upd = () => { b.innerHTML = ico(SFX.muted ? 'ui-soundx' : 'ui-sound', { line: true, mono: true }); b.classList.toggle('off', SFX.muted); b.title = SFX.muted ? 'Sound effects are off: click to turn them on' : 'Sound effects are on: click to turn them off'; };
-  b.onclick = () => { SFX.setMuted(!SFX.muted); upd(); if (!SFX.muted) SFX.play('place'); }; v.value = SFX.vol; v.oninput = () => SFX.setVol(+v.value); v.onchange = () => SFX.play('place'); upd();
-  const mb = $('#btnMusic'), mv = $('#mvol');
-  const mupd = () => { mb.classList.toggle('off', MUSIC.muted); mb.innerHTML = ico(MUSIC.muted ? 'ui-mute' : 'ui-music', { line: true, mono: true }); mb.title = MUSIC.muted ? 'Music is off: click to turn it on' : 'Music is on: click to turn it off'; };
-  mb.onclick = () => { if (MUSIC.muted || !MUSIC.started) MUSIC.start(); else MUSIC.setMuted(true); mupd(); }; mv.value = MUSIC.vol; mv.oninput = () => { MUSIC.setVol(+mv.value); if (!MUSIC.started || MUSIC.muted) { MUSIC.start(); mupd(); } }; mupd();
+// Music and sound effects: mute buttons in the HUD, each with a volume slider that opens on hover / focus; the
+// Settings sliders are the same controls. Both managers persist their level and mute to localStorage.
+{ const b = $('#btnSound'), mb = $('#btnMusic'), fo = $('#follow');
+  const sv = [$('#vol'), $('#hudVol')], mv = [$('#mvol'), $('#hudMvol')];
+  const upd = () => {
+    b.innerHTML = ico(SFX.muted ? 'ui-soundx' : 'ui-sound', { line: true, mono: true }); b.classList.toggle('off', SFX.muted); b.title = SFX.muted ? 'Sound effects are off: click to turn them on' : 'Sound effects are on: click to mute';
+    mb.classList.toggle('off', MUSIC.muted || !MUSIC.started); mb.innerHTML = ico(MUSIC.muted ? 'ui-mute' : 'ui-music', { line: true, mono: true });
+    mb.title = MUSIC.muted ? 'Music is off: click to turn it on' : MUSIC.available.length ? 'Music is on: click to mute' : 'Music is on (no soundtrack files yet: see SUNO_PROMPTS.md)';
+    sv.forEach((x) => { if (x) x.value = SFX.vol; }); mv.forEach((x) => { if (x) x.value = MUSIC.vol; });
+  };
+  b.onclick = () => { SFX.unlock(); SFX.setMuted(!SFX.muted); upd(); if (!SFX.muted) SFX.play('click'); };
+  mb.onclick = () => { if (MUSIC.muted) MUSIC.start(); else MUSIC.setMuted(true); upd(); };   // a toggle on the saved setting only
+  sv.forEach((x) => { if (!x) return; x.oninput = () => { SFX.setVol(+x.value); if (SFX.muted && +x.value > 0) SFX.setMuted(false); upd(); }; x.onchange = () => SFX.play('click'); });
+  mv.forEach((x) => { if (!x) return; x.oninput = () => { MUSIC.setVol(+x.value); if (MUSIC.muted || !MUSIC.started) MUSIC.start(); upd(); }; });
+  ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => setTimeout(upd, 50), { once: true, passive: true }));
+  setTimeout(upd, 400); upd();
   fo.checked = follow; fo.onchange = () => { follow = fo.checked; try { localStorage.setItem('lightward-follow', follow ? '1' : '0'); } catch (e) {} }; }
 document.querySelectorAll('[data-ico]').forEach((n) => { n.insertAdjacentHTML('afterbegin', ico(n.dataset.ico, { line: true, mono: true })); });
 document.title = C.brand.name;
@@ -1671,7 +1762,7 @@ setTimeout(() => {
   if (onlineId) { netResume(onlineId); return; }
   if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); titleBoot = true; render(); fitBoard(); showTitle({ resume: true }); } else showTitle();
 }, 50);
-window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, showOver,
+window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, showOver, quickStart,
   // test hook: does a forced full rebuild change the rail or the tray? (proves the rebuild-skipping never goes stale)
   freshDiff() { const grab = () => ['#rail', '#trayhead', '#pbwrap', '#hand'].map((q) => { const n = $(q); return n ? n.innerHTML.replace(/ style="[^"]*animation[^"]*"/g, '').replace(/ (hl|aipick|acting)(?=[" ])/g, '') : ''; }); const a = grab(); fxDirty = true; render(); const b = grab(); const r = a.map((x, i) => x === b[i]); window.__freshWhy = r.map((ok, i) => { if (ok) return ''; let k = 0; while (a[i][k] === b[i][k]) k++; return ['rail','head','pb','hand'][i] + ': …' + a[i].slice(Math.max(0, k - 80), k + 60) + ' ⟂ ' + b[i].slice(Math.max(0, k - 20), k + 60); }).filter(Boolean); return r; }, parts: { renderBoard, renderTray, renderPlayers, renderPrompt, renderLog, renderStatus }, director: DIR, get inSync() { return renderedSig === sigOf(S); } };
 })();
