@@ -98,6 +98,7 @@ const MusicManager = {
   start() { muted = false; persist(); start(); tick(); },
   setMuted(m) { muted = !!m; persist(); if (!muted) start(); tick(); },
   setVol(v) { vol = Math.max(0, Math.min(1, +v)); persist(); tick(); },
+  _seekEnd(sec) { if (cur && cur.a.duration) cur.a.currentTime = Math.max(0, cur.a.duration - sec); },   // test hook
   _state() { return { started, mood, wantMood, have: have && [...have], decks: decks.map((d) => ({ name: d.name, t: +d.a.currentTime.toFixed(1), v: +d.a.volume.toFixed(2), paused: d.a.paused })) }; },
 };
 window.MusicManager = MusicManager;

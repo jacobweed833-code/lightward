@@ -26,7 +26,7 @@ async def main():
             await pg.evaluate("(() => { const S = LWAPP.S; if (S && S.pending && !S.players[S.pending.p].ai && !LWAPP.busy) LWAPP.choose(0); })()"); await pg.wait_for_timeout(400)
         st = await pg.evaluate("MUSIC._state()")
         print('   (ignored, not from this game: online-play sign-in blocked by the sandbox network:', len(env), 'messages)')
-        print('1. no files  | console errors/warnings:', msgs or 'none', '| failed requests:', [f for f in failed if 'google' not in f] or 'none', '| music state:', st['mood'], 'have', st['have'])
+        print('1. load+play | console errors/warnings:', msgs or 'none', '| failed requests:', [f for f in failed if 'google' not in f] or 'none', '| music state:', st['mood'], 'have', st['have'])
         ok1 = not msgs and not [f for f in failed if 'google' not in f]
         # 2. persistence through the HUD controls
         await pg.evaluate("""(() => { const set = (q, v) => { const x = document.querySelector(q); x.value = v; x.dispatchEvent(new Event('input')); };
@@ -45,9 +45,10 @@ async def main():
         # 3. a real file present
         tone = os.path.join(ROOT, 'audio', 'workshop-loop-1.mp3'); man = os.path.join(ROOT, 'audio', 'manifest.json'); keep = open(man).read()
         ok3 = None
-        if shutil.which('ffmpeg'):
-            subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8', '-q:a', '6', tone], check=True)
-            subprocess.run(['python3', os.path.join(ROOT, 'tools', 'audio-manifest.py')], check=True, stdout=subprocess.DEVNULL)
+        real = os.path.isfile(tone)   # the real soundtrack is in place: test it as-is, never overwrite or delete it
+        if real or shutil.which('ffmpeg'):
+            if not real: subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8', '-q:a', '6', tone], check=True)
+            if not real: subprocess.run(['python3', os.path.join(ROOT, 'tools', 'audio-manifest.py')], check=True, stdout=subprocess.DEVNULL)
             try:
                 b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--autoplay-policy=no-user-gesture-required'])
                 pg = await b.new_page(); msgs.clear()
@@ -60,6 +61,6 @@ async def main():
                 print('3. with file | mood', st['mood'], '| decks', st['decks'], '| console', msgs or 'none', '=>', 'PASS' if ok3 else 'FAIL')
                 await b.close()
             finally:
-                os.remove(tone); open(man, 'w').write(keep)
+                if not real: os.remove(tone); open(man, 'w').write(keep)
         print('ALL PASS' if ok1 and ok2 and ok3 is not False else 'SOME FAILED')
 asyncio.run(main())
