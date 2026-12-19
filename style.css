@@ -51,23 +51,44 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 .trackcard .tl { display: flex; align-items: center; gap: 10px; padding: 3px 0; border-top: 2px dashed var(--paper-shadow); font-size: 17px; line-height: 1.15; }
 .trackcard .mt { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-lemon); border: 2.5px solid var(--ink); font: 700 20px/1 var(--font-num); }
 
-/* Cheer Meter round the Christmas Star */
-.star-dial { display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgba(254,229,71,.55), rgba(254,229,71,.12) 55%, transparent 70%); }
-.star-dial svg { width: 210px; height: 210px; filter: drop-shadow(0 0 30px rgba(254,229,71,.9)); }
-.star-dial svg .ico { width: 64px; height: 64px; }
-.star-dial b { position: absolute; bottom: 70px; font: 400 30px/1 var(--font-display); color: var(--ink); text-shadow: 0 0 10px var(--paper-hi); }
-.meterstop { display: grid; place-items: center; border-radius: 50%; background: var(--paper-hi); border: 4px solid var(--ink); box-shadow: 3px 4px 0 rgba(36,39,44,.35);
-  font: 400 34px/1 var(--font-display); color: var(--brand-cherry); }
-.meterstop.start { color: var(--brand-mustard); }
+/* Cheer Meter: a vintage needled gauge */
+.gauge { pointer-events: none; }
+.gauge .bezel { filter: drop-shadow(8px 12px 0 rgba(36,39,44,.28)); }
+.gauge svg { overflow: visible; }
+.gauge .bezel { fill: var(--brand-cherry); stroke: var(--ink); stroke-width: 6; }
+.gauge .face { fill: var(--paper-hi); stroke: var(--ink); stroke-width: 4; }
+.gauge .band { fill: none; stroke-width: 60; }
+.gauge .sub { font-size: 13.5px; }
+.gauge .rim { fill: none; stroke: var(--ink); stroke-width: 4; }
+.gauge .tick { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; } .gauge .tick.minor { stroke-width: 3; }
+.gauge .unlock { fill: var(--brand-lemon); stroke: var(--ink); stroke-width: 4; }
+.gauge .num { font: 400 40px/1 var(--font-display); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.gauge .num.start { font: 700 30px/1 var(--font-ui); fill: var(--ink-soft); }
+.gauge .title { font: 400 40px/1 var(--font-display); fill: var(--brand-cherry); text-anchor: middle; }
+.gauge .sub { font: 600 20px/1 var(--font-ui); fill: var(--ink-soft); text-anchor: middle; letter-spacing: .06em; }
+#layer > .needle { width: 0; height: 0; transform-origin: 0 0; pointer-events: auto; filter: drop-shadow(3px 5px 2px rgba(36,39,44,.45)) drop-shadow(0 0 1.5px var(--ink)); }
+.needle i { position: absolute; left: -11px; bottom: 0; width: 22px; height: var(--len); background: var(--pc); clip-path: polygon(50% 0, 100% 86%, 78% 100%, 22% 100%, 0 86%); }
+.needle i::after { content: ""; position: absolute; left: 50%; top: 10px; width: 4px; height: 55%; margin-left: -2px; background: rgba(255,255,255,.45); border-radius: 2px; }
+#layer > .hub { z-index: 15; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F2C14E, var(--brand-mustard) 55%, #8A5F06); border: 5px solid var(--ink); box-shadow: 3px 5px 0 rgba(36,39,44,.35); box-sizing: border-box; }
+.odo { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 8px 12px 22px; box-sizing: border-box; border-radius: 10px; background: var(--ink); border: 4px solid var(--brand-mustard); z-index: 12; }
+.odo b { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 5px; background: linear-gradient(#d8d0bd, #FBF6E8 30%, #FBF6E8 70%, #d8d0bd); font: 700 30px/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink); }
+.odo small { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font: 700 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--paper-hi); }
 
-/* Sleigh Route */
-.route { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 4px; box-sizing: border-box; padding: 4px;
-  background: rgba(251,246,232,.92); border: 2.5px solid var(--ink); border-radius: 14px; box-shadow: 2px 3px 0 rgba(36,39,44,.3); }
-.route .ico { width: 32px; height: 32px; } .route .num { font: 700 24px/1 var(--font-num); }
-.route.start { background: var(--brand-cherry); color: var(--paper-hi); font: 400 30px/1 var(--font-display); text-align: center; border-radius: 24px; }
-.route.finish { background: var(--brand-lemon); gap: 8px; border-radius: 40px; }
-.route.finish .pl { font: 700 18px/1 var(--font-ui); text-transform: uppercase; letter-spacing: var(--track-caps); }
-.route.finish .num { font: 400 40px/1 var(--font-display); } .route.finish small { font: 700 16px/1 var(--font-ui); text-transform: uppercase; }
+/* Sleigh Route: tilted column panels, start fan and finish podium (Lightward's Breath geometry) */
+.rcol { box-sizing: border-box; padding: 7px 0; border-radius: 12px; background: var(--grain), rgba(251,246,232,.92); border: 3px solid var(--ink); box-shadow: 4px 6px 0 rgba(36,39,44,.28); display: flex; flex-direction: column; pointer-events: auto; }
+.rcol.short { background: var(--grain), rgba(232,220,188,.94); }
+.rcol .rc { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 0 4px; box-sizing: border-box; }
+.rcol .rc + .rc { border-top: 2px dashed rgba(36,39,44,.35); }
+.rcol .ra { display: inline-flex; align-items: center; } .rcol .ico { width: 34px; height: 34px; } .rcol .num { font: 700 24px/1 var(--font-num); margin-left: 1px; }
+.rstart { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding-left: 24px;
+  border-radius: 100% 14px 14px 100% / 50% 14px 14px 50%; background: var(--grain), var(--brand-cherry); border: 4px solid var(--ink); box-shadow: 4px 6px 0 rgba(36,39,44,.3); color: var(--paper-hi); }
+.rstart img { width: 78px; } .rstart b { font: 400 28px/1 var(--font-display); } .rstart small { font: 700 14px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
+.rfinish { box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-around; padding: 10px 30px 10px 16px;
+  border-radius: 14px 100% 100% 14px / 14px 50% 50% 14px; background: var(--grain), var(--brand-lemon); border: 4px solid var(--ink); box-shadow: 4px 6px 0 rgba(36,39,44,.3); }
+.rfinish .fr { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; }
+.rfinish .pl { grid-column: 1 / 3; font: 700 16px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
+.rfinish .num { font: 400 46px/1 var(--font-display); color: var(--brand-cherry); }
+.rfinish .pile { display: flex; align-items: center; gap: 2px; } .rfinish .pile .ico { width: 34px; height: 34px; } .rfinish .pile i { font: 700 22px/1 var(--font-ui); font-style: normal; }
 .routelabel { text-align: center; font: italic 400 28px/1.2 var(--font-story); color: var(--ink); text-shadow: 0 0 8px var(--paper-hi), 0 0 2px var(--paper-hi); }
 
 /* Elves on the Shelf */

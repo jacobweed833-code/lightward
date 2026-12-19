@@ -258,17 +258,42 @@ function renderStatic() {
     const t = C.tracks[c];
     h += at(120, BY + y - 10, 450, 0, `trackcard r-${c}`, `<div class="th"><i class="roundel">${ico(VAN_ICON[c], { line: true })}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
   });
-  // Cheer Meter: a dial around the Christmas Star
-  const mp = L.multiplier.map(([x, y]) => [bx(x), byy(y)]);
-  const [mcx, mcy] = center(mp.slice(1));
-  h += at(mcx - 250, mcy - 250, 500, 500, 'star-dial', `<svg viewBox="0 0 64 64">${ico('star', { line: true })}</svg><b>The Christmas Star</b>`);
-  mp.forEach(([x, y], i) => { h += at(x - 38, y - 38, 76, 76, `meterstop${i === 0 ? ' start' : ''}`, `<span>${LW.MULT_LABEL[i] === 'Start' ? '★' : LW.MULT_LABEL[i]}</span>`); });
-  h += at(mcx - 160, mcy + 330, 320, 60, 'plaque', 'Cheer Meter');
-  // Sleigh Route
-  L.breath.forEach((col, ci) => col.forEach((r, ri) => { const [x, y] = [bx(r.xy[0]), byy(r.xy[1])]; const acts = LW.BREATH[ci][ri]; h += at(x - 44, y - 40, 88, 80, 'route', acts.map((a) => F.act(a)).join(''), '', `title="${esc(F.actTitle(acts))}"`); }));
-  { const [x, y] = L.breath_start; h += at(bx(x) - 70, byy(y) - 60, 140, 120, 'route start', '<b>Sleigh<br>Barn</b>'); }
-  L.breath_finish.forEach(([x, y], k) => { h += at(bx(x) - 90, byy(y) - 42, 180, 84, 'route finish', `<span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><small>pts</small>`); });
-  [[4, 'Snowfields'], [12, 'Northern Lights'], [19, "Star's Reach"]].forEach(([ci, name]) => { const r = L.breath[ci][L.breath[ci].length - 1]; h += at(bx(r.xy[0]) - 110, byy(r.xy[1]) + 46, 220, 40, 'routelabel', esc(name)); });
+  // Cheer Meter: a needled gauge. The 12 meter stops sit on the dial's scale; each player's needle points at their stop.
+  const MG = meterGeom();
+  {
+    const FR = MG.R + 70, P2 = (a, r) => [FR + Math.cos(a) * r, FR + Math.sin(a) * r];
+    const BAND = ['var(--nice)', 'var(--nice)', 'var(--nice)', 'var(--brand-chartreuse)', 'var(--brand-chartreuse)', 'var(--brand-lemon)', 'var(--brand-lemon)', 'var(--brand-mustard)', 'var(--brand-mustard)', '#E5604F', '#E5604F', 'var(--brand-cherry)'];
+    const A = MG.ang, n = A.length, half = (i) => (i <= 0 ? A[0] + (A[0] - A[1]) / 2 : i >= n ? A[n - 1] - (A[n - 2] - A[n - 1]) / 2 : (A[i - 1] + A[i]) / 2);
+    // angles run upper left → bottom → upper right, i.e. decreasing, which SVG draws counter-clockwise (sweep 0)
+    const arc = (a0, a1, r) => { const [x0, y0] = P2(a0, r), [x1, y1] = P2(a1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${Math.abs(a0 - a1) > Math.PI ? 1 : 0} 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+    let g = `<circle cx="${FR}" cy="${FR}" r="${FR - 4}" class="bezel"/><circle cx="${FR}" cy="${FR}" r="${FR - 26}" class="face"/>`;
+    for (let i = 0; i < n; i++) g += `<path d="${arc(half(i), half(i + 1), MG.R)}" class="band" style="stroke:${BAND[i]}"/>`;
+    g += `<path d="${arc(half(0), half(n), MG.R + 30)}" class="rim"/><path d="${arc(half(0), half(n), MG.R - 30)}" class="rim"/>`;
+    for (let i = 0; i < n; i++) {
+      const [x0, y0] = P2(A[i], MG.R - 30), [x1, y1] = P2(A[i], MG.R + 30); g += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick"/>`;
+      if (i < n - 1) { const m = (A[i] + A[i + 1]) / 2; const [u0, v0] = P2(m, MG.R + 6), [u1, v1] = P2(m, MG.R + 30); g += `<line x1="${u0}" y1="${v0}" x2="${u1}" y2="${v1}" class="tick minor"/>`; }
+      const [tx, ty] = P2(A[i], MG.R - 66); const unlock = i === 1 || i === 5 || i === 9;
+      if (unlock) g += `<circle cx="${tx}" cy="${ty}" r="30" class="unlock"/>`;
+      g += `<text x="${tx}" y="${ty}" class="num${i === 0 ? ' start' : ''}">${LW.MULT_LABEL[i] === 'Start' ? 'S' : LW.MULT_LABEL[i]}</text>`;
+    }
+    g += `<text x="${FR}" y="${FR - 168}" class="title">Cheer Meter</text><text x="${FR}" y="${FR - 146}" class="sub">every toy delivered winds it up</text><text x="${FR}" y="${FR - 130}" class="sub">yellow stops unlock a track level</text>`;
+    h += at(MG.cx - FR, MG.cy - FR, FR * 2, FR * 2, 'gauge', `<svg viewBox="0 0 ${FR * 2} ${FR * 2}" width="${FR * 2}" height="${FR * 2}">${g}</svg>`);
+  }
+  // Sleigh Route: the Lightward Breath layout, column for column. Each column is one tilted panel; its cells are the reward spaces.
+  const routeCol = (col, ci) => {
+    const pts = col.map((r) => [bx(r.xy[0]), byy(r.xy[1])]); const n = pts.length;
+    const [f, l] = [pts[0], pts[n - 1]]; const step = n > 1 ? Math.hypot(l[0] - f[0], l[1] - f[1]) / (n - 1) : 85;
+    const [cx, cy] = center(pts); const deg = n > 1 ? Math.atan2(l[0] - f[0], l[1] - f[1]) * 180 / Math.PI : 0;
+    const W = 108, H = n * step + 14;
+    const cells = col.map((r, ri) => { const acts = LW.BREATH[ci][ri]; return `<div class="rc" style="height:${step}px" title="${esc(F.actTitle(acts))}">${acts.map((a) => `<span class="ra">${F.act(a)}</span>`).join('')}</div>`; }).join('');
+    return at(cx - W / 2, cy - H / 2, W, H, `rcol${n < 4 ? ' short' : ''}`, cells, `transform:rotate(${(-deg).toFixed(2)}deg)`);
+  };
+  L.breath.forEach((col, ci) => { if (col.length < 4) h += routeCol(col, ci); });
+  L.breath.forEach((col, ci) => { if (col.length >= 4) h += routeCol(col, ci); });
+  { const [x, y] = L.breath_start; h += at(bx(x) - 78, byy(y) - 190, 150, 380, 'rstart', `<img src="${F.AS}stk/sled_sticker.webp" alt=""><b>Sleigh<br>Barn</b><small>start</small>`); }
+  { const fx = bx(L.breath_finish[0][0]), y0 = byy(L.breath_finish[0][1]), y2 = byy(L.breath_finish[2][1]);
+    h += at(fx - 110, y0 - 70, 230, y2 - y0 + 140, 'rfinish', L.breath_finish.map((p, k) => `<div class="fr"><span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span></div>`).join('')); }
+  [[4, 'Snowfields'], [12, 'Northern Lights'], [19, "Star's Reach"]].forEach(([ci, name]) => { const r = L.breath[ci][L.breath[ci].length - 1]; h += at(bx(r.xy[0]) - 110, byy(r.xy[1]) + 70, 220, 40, 'routelabel', esc(name)); });
   h += at(bx(L.breath[0][0].xy[0]) - 40, byy(L.breath[0][0].xy[1]) - 150, 420, 56, 'plaque left', 'Sleigh Route');
   // Elves on the Shelf
   for (const row of [4, 7, 9]) {
@@ -295,6 +320,19 @@ function renderStatic() {
   st.innerHTML = h;
   st.querySelectorAll('.locwrap').forEach((n, i) => { const d = S.locs[i].loc; zoomable(n, () => F.locHTML(d), 420); });
 }
+// the Cheer Meter's stops lie on a circle: find its centre and radius from the layout (symmetric about the vertical)
+let MG_ = null;
+function meterGeom() {
+  if (MG_) return MG_;
+  const mp = L.multiplier.map(([x, y]) => [bx(x), byy(y)]); const n = mp.length;
+  const cx = (mp[0][0] + mp[n - 1][0]) / 2; const [x0, y0] = mp[0], [x5, y5] = mp[Math.floor(n / 2) - 1];
+  const cy = ((x5 - cx) ** 2 + y5 ** 2 - (x0 - cx) ** 2 - y0 ** 2) / (2 * (y5 - y0));
+  // unwrap so the angles run continuously from the upper left, round the bottom, to the upper right
+  const ang = mp.map(([x, y]) => { const a = Math.atan2(y - cy, x - cx); return a < -Math.PI / 2 ? a + 2 * Math.PI : a; });
+  const R = Math.hypot(x0 - cx, y0 - cy);
+  return (MG_ = { cx, cy, R: R * 0.82, ang });
+}
+const prevNeedle = {};
 function sockRot(i) { const n = L.score.length; const [x0, y0] = L.score[(i - 1 + n) % n], [x1, y1] = L.score[(i + 1) % n]; return Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI + 180; }
 
 function renderBoard() {
@@ -362,9 +400,19 @@ function renderBoard() {
   });
   // Elves on the Shelf
   for (const row of [4, 7, 9]) S.flight[row].forEach((o, j) => { if (o === null) return; const pos = L.flight[row][j]; const d = node('piece shelfelf', bx(pos[0]) - 24, byy(pos[1]) - 40, 0, 0, piece('elf', S.players[o].key, 70)); d.style.zIndex = 12; d.dataset.k = `fl-${row}-${j}`; d.dataset.snd = 'place'; d.title = `${pname(o)}’s Elf on the Shelf`; add(d); });
-  // Cheer Meter pointers
-  const multN = {};
-  S.players.forEach((P, p) => { const pos = L.multiplier[P.mult]; const k = multN[P.mult] = (multN[P.mult] || 0) + 1; const d = node('piece meter', bx(pos[0]) - 22 + (k - 1) * 14, byy(pos[1]) - 46 - (k - 1) * 14, 0, 0, F.svgPiece('meter-pointer', P.key, 44)); d.style.zIndex = 13; d.title = `${pname(p)}: Cheer Meter ${LW.MULT_LABEL[P.mult]}`; d.dataset.k = 'mult-' + p; d.dataset.snd = 'slide'; add(d); });
+  // Cheer Meter needles, one per player in their colour; players on the same stop fan out a little
+  const MG = meterGeom(); const multN = {};
+  S.players.forEach((P, p) => {
+    const k = multN[P.mult] = (multN[P.mult] || 0) + 1; const same = S.players.filter((Q) => Q.mult === P.mult).length;
+    const deg = MG.ang[P.mult] * 180 / Math.PI + 90 + (k - 1 - (same - 1) / 2) * 3.2;
+    const d = node(`needle ${pcls(p)}`, MG.cx, MG.cy, 0, 0, '<i></i>'); d.style.setProperty('--len', (MG.R + 18 - (k - 1) * 16) + 'px');
+    d.style.transform = `rotate(${deg}deg)`; d.title = `${pname(p)}: Cheer Meter ${LW.MULT_LABEL[P.mult]}`; d.style.zIndex = 13;
+    const was = prevNeedle[p]; if (was !== undefined && Math.abs(was - deg) > 0.5) { d.animate([{ transform: `rotate(${was}deg)` }, { transform: `rotate(${deg + (deg > was ? 4 : -4)}deg)`, offset: .8 }, { transform: `rotate(${deg}deg)` }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)' }); snd('slide'); }
+    prevNeedle[p] = deg; add(d);
+  });
+  { const vp = Math.min(viewP, S.players.length - 1); const v = String(S.players[vp].favour).padStart(3, '0');
+    add(node(`odo ${pcls(vp)}`, MG.cx - 90, MG.cy - 118, 180, 64, `${[...v].map((c) => `<b>${c}</b>`).join('')}<small>${esc(pname(vp))}’s Cheer</small>`));
+    add(node('hub', MG.cx - 38, MG.cy - 38, 76, 76, '<i></i>')); }
   // C9 score string: bulbs light up to the highest score on the table; each player has a Cheer bulb and a Belief envelope
   const top = Math.min(L.score.length - 1, Math.max(0, ...S.players.flatMap((P) => [P.favour, P.tribute])));
   const lit = el('div', 'litbulbs'); let lh = '';
@@ -584,7 +632,7 @@ let follow = true;
 try { follow = localStorage.getItem('lightward-follow') !== '0'; } catch (e) {}
 const prevPos = {};            // scope -> key -> {x, y, n}
 let diffReady = {};            // scope -> has a baseline
-function resetDiff() { for (const k in prevPos) delete prevPos[k]; diffReady = {}; }
+function resetDiff() { for (const k in prevPos) delete prevPos[k]; diffReady = {}; for (const k in prevNeedle) delete prevNeedle[k]; }
 const sndGate = {};
 function snd(name) { const t = performance.now(); if (sndGate[name] && t - sndGate[name] < 110) return; sndGate[name] = t; SFX.play(name); }
 function posOf(node, root) {
