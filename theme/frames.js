@@ -106,7 +106,8 @@ function tileTitle(id) {
   return `${nm} · ${actTitle(T.acts)}${T.special ? ' · ' + tx(T.special) : ''}`;
 }
 
-// ---- North Pole locations --------------------------------------------------------------------
+// ---- North Pole locations ----
+const PULL_SEAL = (n) => `<svg viewBox="0 0 64 40" aria-hidden="true"><polygon class="p-holly" points="24,21 20.86,16.52 16.87,16.07 13.61,12.15 9.04,14.41 5.21,13.19 0.52,16.01 3.66,20.49 7.66,20.94 10.91,24.86 15.48,22.6 19.31,23.82 24,21"/><polygon class="p-holly" points="40,21 44.69,23.82 48.52,22.6 53.09,24.86 56.34,20.94 60.34,20.49 63.48,16.01 58.79,13.19 54.96,14.41 50.39,12.15 47.13,16.07 43.14,16.52 40,21"/><circle class="p-c" cx="21" cy="29" r="2.6"/><circle class="p-c" cx="43" cy="29" r="2.6"/><circle cx="32" cy="17" r="15" fill="#FBF6E8" stroke="#24272C" stroke-width="1.6"/><svg x="20" y="4" width="24" height="24" viewBox="0 0 32 32" class="colour c-Influence"><use href="#Influence"/></svg><circle cx="32" cy="31" r="8" fill="var(--brand-lemon)" stroke="#24272C" stroke-width="1.6"/><text x="32" y="31.5" text-anchor="middle" dominant-baseline="central" style="font:700 11px var(--font-num);fill:#24272C">${n}</text></svg>`;
 const CHOOSE = {
   14: [['Draw_Tribute_card', 'Open 1 letter'], ['Fulfil_Tribute_card', 'Answer 1 letter'], ['Take_First_Player_token', 'Jingle Bell'], ['Reset_Tribute_row', 'Fresh mail']],
   15: [['Take_tiles_from_draft_row', 'Take X presents'], ['Clean_Ash_Pit', 'Discard X presents'], ['Replenish', 'New Gift Table'], ['Move_Vanities', 'Move toys']] };
@@ -119,7 +120,8 @@ function locHTML(dataIdx) {
   if (centre) h += `<div class="choose"><h5>${dataIdx === 15 ? 'Choose 2 different actions' : 'Choose different actions'}</h5><ul>${CHOOSE[dataIdx].map(([i, t]) => `<li>${ico(i)}${esc(t)}</li>`).join('')}</ul></div>`;
   h += '<div class="panel">';
   for (let lv = 0; lv < 4; lv++) {
-    const seal = `<span class="seal"><svg viewBox="0 0 64 36"><use href="#pull-seal"/></svg><b>${lv + 1}</b></span>`;
+    // the Pull seal: the magnet (the Pull icon) between two holly sprigs, with the Pull needed on a disc below it
+    const seal = `<span class="seal" title="Pull ${lv + 1}">${PULL_SEAL(lv + 1)}</span>`;
     let body = '';
     if (dataIdx === 15) body = `<small>X =</small><span class="big">${lv + 1}</span>`;
     else {

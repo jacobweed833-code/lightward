@@ -14,14 +14,8 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 #boardwrap.drag { cursor: grabbing; }
 #stage { position: absolute; left: 0; top: 0; width: 3600px; height: 2800px; transform-origin: 0 0; will-change: transform; }
 #boardbase { position: absolute; left: 0; top: 400px; width: 3600px; height: 2400px; border-radius: 30px; overflow: hidden;
-  background: var(--grain), radial-gradient(ellipse 60% 40% at 50% 0%, rgba(255,240,200,.28), transparent 70%), linear-gradient(#4C6382 0%, #62789A 35%, #8496B5 70%, #A3B1CB 100%);
+  background: url(assets/board/SKY.webp) center / 100% 100% no-repeat, linear-gradient(#4C6382 0%, #62789A 35%, #8496B5 70%, #A3B1CB 100%);
   box-shadow: 0 0 0 22px var(--paper-hi), 0 0 0 26px var(--ink), 0 0 0 34px rgba(0,0,0,.12), 18px 40px 70px rgba(10,20,14,.55); }
-#boardbase::after { content: ""; position: absolute; inset: 0; background: url(assets/board/B01.webp) center bottom / 100% auto no-repeat; opacity: .55; mix-blend-mode: luminosity;
-  -webkit-mask-image: linear-gradient(transparent 30%, #000 85%); mask-image: linear-gradient(transparent 30%, #000 85%); }
-#static, #layer { position: absolute; inset: 0; }
-.sky { left: 0; overflow: visible; pointer-events: none; }
-.sky .burst line { stroke: #F2CD5C; stroke-width: 3.5; stroke-linecap: round; opacity: .85; }
-.sky .burst circle { fill: #FBE7A1; filter: drop-shadow(0 0 18px rgba(254,229,71,.9)); }
 /* the C9 bulb string: every socket on the wire, every bulb lit */
 .string { overflow: visible; pointer-events: none; }
 .string .wire { fill: none; stroke: #173322; stroke-width: 7; stroke-linecap: round; }
@@ -29,7 +23,22 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 .string .nums text { font: 700 26px/1 var(--font-num); fill: #fff; stroke: var(--ink); stroke-width: 5px; paint-order: stroke; text-anchor: middle; dominant-baseline: central; }
 #static > *, #layer > * { position: absolute; }
 #static { pointer-events: none; }
-#static .locwrap, #static .route, #static .shelfspot { pointer-events: auto; }
+#static .locwrap, #static .rc, #static .shelfspot { pointer-events: auto; }
+/* Sleigh Route arch: ring-wedge spaces drawn as one SVG, icons laid over each space's centre */
+.arch { overflow: visible; pointer-events: none; filter: drop-shadow(5px 9px 0 rgba(36,39,44,.3)); }
+.arch .cell { fill: #FBF6E8; stroke: var(--ink); stroke-width: 2.5; }
+.arch .cell.short { fill: #EADFC2; }
+.arch .start { fill: var(--brand-cherry); stroke: var(--ink); stroke-width: 3; }
+.arch .finish { fill: var(--brand-lemon); stroke: var(--ink); stroke-width: 3; }
+.arch .outline { fill: none; stroke: var(--ink); stroke-width: 6; }
+#static > .rc { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; align-content: center; gap: 0 4px; }
+.rc .ra { display: inline-flex; align-items: center; } .rc .ico { width: 36px; height: 36px; } .rc .num { font: 700 25px/1 var(--font-num); margin-left: 1px; }
+#static > .rstart { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--paper-hi); pointer-events: none; }
+#static > .rstart b { font: 400 30px/1 var(--font-display); } #static > .rstart small { font: 700 14px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
+#static > .rfin { display: grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; justify-content: center; align-content: center; pointer-events: none; }
+.rfin .pl { grid-column: 1 / 3; text-align: center; font: 700 15px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; }
+.rfin .num { font: 400 40px/1 var(--font-display); color: var(--brand-cherry); }
+.rfin .pile { display: flex; align-items: center; gap: 1px; } .rfin .pile .ico { width: 30px; height: 30px; } .rfin .pile i { font: 700 20px/1 var(--font-ui); font-style: normal; }
 .sc { position: relative; overflow: visible; }
 .sci { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 
@@ -124,7 +133,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 /* ---------------------------------------------------------------- pieces and dynamic board parts */
 #layer > .piece { line-height: 0; filter: drop-shadow(2px 6px 4px rgba(20,14,8,.35)); pointer-events: auto; }
 .pcsvg { display: block; overflow: visible; }
-.gwrow { display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 2px 6px; align-items: flex-end; pointer-events: auto; }
+.gwrow { display: flex; flex-wrap: wrap-reverse; align-content: flex-start; gap: 0 calc(var(--eh, 54px) * -0.12); align-items: flex-end; pointer-events: auto; }
 .gwrow .g { position: relative; line-height: 0; filter: drop-shadow(1px 4px 3px rgba(20,14,8,.4)); }
 .gwrow .g b { position: absolute; right: -10px; top: -6px; min-width: 32px; height: 32px; padding: 0 6px; box-sizing: border-box; border-radius: 16px; display: grid; place-items: center;
   background: var(--ink); color: var(--paper-hi); font: 700 20px/1 var(--font-num); border: 2px solid var(--paper-hi); }
@@ -429,8 +438,14 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 .tile .pill .big { font: 700 8cqw/1 var(--font-ui); }
 .tile .vmeeple.piece.on-bow { top: 50%; transform: translate(-50%, -50%); --mh: 28.5cqw; z-index: 4; }
 .tile .vmeeple.piece.on-elf { position: absolute; right: -7cqw; top: 18cqw; --mh: 42cqw; z-index: 4; }
-.loc .lv .row .ico { width: 6.4cqw; height: 6.4cqw; } .loc .lv .row.small .ico { width: 5cqw; height: 5cqw; }
-.loc .choose li .ico { width: 6cqw; height: 6cqw; }
+.loc { --win: 28cqw; } .loc.centre { --win: 52cqw; } .loc .choose { bottom: 37cqw; }
+.loc .panel { height: 24cqw; }
+.loc .seal { width: 25cqw; height: 15.6cqw; top: -10.4cqw; }
+.loc .lv { padding-top: 4.6cqw; gap: .2cqw; }
+.loc .lv .row .ico { width: 9.6cqw; height: 9.6cqw; } .loc .lv .row .num { font-size: 7.4cqw; }
+.loc .lv .row.small .ico { width: 7cqw; height: 7cqw; } .loc .lv .row.small .num { font-size: 5.8cqw; }
+.loc .lv .big { font-size: 9cqw; } .loc .lv small { font-size: 3.4cqw; }
+.loc .choose li .ico { width: 7.5cqw; height: 7.5cqw; }
 .letter .hd .suit + .suit { margin-left: -14px; }
 .letter .hd b small { display: block; font: 600 8.5px/1.1 var(--font-ui); letter-spacing: .1em; color: var(--ink-faint); margin-top: 2px; }
 .letter .art { overflow: hidden; } .letter .art > i { display: block; width: 100%; height: 100%; background-size: cover; background-position: center; }

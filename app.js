@@ -6,7 +6,7 @@
 (function () {
 'use strict';
 const L = DATA.layout; const BY = 400; const PX = 100;   // BY: room above the board for the Advent calendar and the top of the Cheer Meter
-const STAGE_W = 3600, STAGE_H = BY + 2400;
+const STAGE_W = 3600, STAGE_H = BY + 2700;
 const $ = (s) => document.querySelector(s);
 const ANIM = 1.45; // all animations run at this multiple of their base length (Director/--t-scale replaces this in build phase 4)
 { const orig = Element.prototype.animate; Element.prototype.animate = function (kf, o) { if (typeof o === 'number') o *= ANIM; else if (o && o.duration) o = Object.assign({}, o, { duration: o.duration * ANIM }); return orig.call(this, kf, o); }; }
@@ -241,24 +241,48 @@ function renderStatus() {
 }
 const bx = (x) => x * PX, byy = (y) => y * PX + BY;
 
-// ---- board geometry. The engine never reads these positions, so the board can be laid out for the theme. ----
+// ---- board geometry. The engine never reads these positions, so the board is laid out for the theme. ----
 const G = (() => {
   const top = BY, W = 3600, Hb = 2400;
-  // Cheer Meter: a gauge centred on the board's top edge, half of it standing above the board
   const meter = { cx: 1800, cy: top, R: 232, FR: 302 };
-  // Sleigh Route: one straight band of 23 columns; 4-space columns and 3-space columns both fill the full band height
-  const route = { x0: 800, y0: top + 630, colW: 108.3, H: 340 };
-  route.cell = (ci, ri) => { const n = L.breath[ci].length; const h = route.H / n; return { x: route.x0 + ci * route.colW, y: route.y0 + ri * h, w: route.colW, h }; };
-  route.start = { x: 640, y: route.y0, w: route.x0 - 640, h: route.H };
-  route.finish = { x: route.x0 + L.breath.length * route.colW, y: route.y0, w: 230, h: route.H };
-  route.finishPos = (k) => [route.finish.x + 60, route.y0 + (k + 0.5) * route.H / 3];
-  // Elves on the Shelf: three shelves on the left, 9 on top, 7 in the middle, 4 at the bottom
-  const shelf = { x0: 60, y0: top + 430, gap: 300, label: 96, sp: 78, size: 74 };
+  // Sleigh Route: one smooth arch over the North Pole locations. Columns are wedges of a ring; a column's
+  // spaces split the ring's thickness evenly, so 3-space and 4-space columns fit together with no gaps.
+  const arch = { cx: 1800, cy: top + 2290, ri: 1370, ro: 1710, a0: 140, a1: 40, cap: 8 };
+  const nC = L.breath.length, dA = (arch.a0 - arch.a1) / nC, rad = (d) => d * Math.PI / 180;
+  arch.pt = (r, a) => [arch.cx + r * Math.cos(rad(a)), arch.cy - r * Math.sin(rad(a))];
+  arch.sector = (r0, r1, aa, ab) => {   // annular sector path, r0 < r1, angles in degrees (aa > ab)
+    const [x0, y0] = arch.pt(r1, aa), [x1, y1] = arch.pt(r1, ab), [x2, y2] = arch.pt(r0, ab), [x3, y3] = arch.pt(r0, aa);
+    return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r1} ${r1} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${r0} ${r0} 0 0 0 ${x3.toFixed(1)} ${y3.toFixed(1)}Z`;
+  };
+  arch.cell = (ci, ri) => {
+    const n = L.breath[ci].length, h = (arch.ro - arch.ri) / n;
+    const aa = arch.a0 - ci * dA, ab = aa - dA, r1 = arch.ro - ri * h, r0 = r1 - h;
+    const [x, y] = arch.pt((r0 + r1) / 2, (aa + ab) / 2);
+    return { x, y, path: arch.sector(r0, r1, aa, ab), w: 96, h: Math.min(96, h) };
+  };
+  arch.startPath = arch.sector(arch.ri, arch.ro, arch.a0 + arch.cap, arch.a0);
+  arch.startPos = arch.pt((arch.ri + arch.ro) / 2, arch.a0 + arch.cap / 2);
+  arch.finish = (k) => { const h = (arch.ro - arch.ri) / 3, r1 = arch.ro - k * h; return { path: arch.sector(r1 - h, r1, arch.a1, arch.a1 - arch.cap), pos: arch.pt(r1 - h / 2, arch.a1 - arch.cap / 2) }; };
+  // Elves on the Shelf: three shelves top left, 9 on top, 7 in the middle, 4 at the bottom
+  const shelf = { x0: 50, y0: top + 430, gap: 268, label: 84, sp: 70, size: 64 };
   shelf.rowY = (row) => shelf.y0 + [9, 7, 4].indexOf(row) * shelf.gap;
   shelf.spot = (row, j) => ({ x: shelf.x0 + shelf.label + j * shelf.sp, y: shelf.rowY(row), w: shelf.size, h: shelf.size });
-  // Advent calendar above the board, left of the gauge
-  const adv = { x0: 40, y: 40, w: 206, h: 133, gap: 16 };
+  // Letters to Santa: bottom left, two rows of three (deck, 1, 2 / 3, 4, dead letters)
+  const trib = { x0: 110, y0: top + 1640, w: 250, h: 330, gap: 16 };
+  const TPOS = { Draw: [0, 0], 1: [0, 1], 2: [0, 2], 3: [1, 0], 4: [1, 1], Discard: [1, 2] };
+  trib.rect = (k) => { const [r, c] = TPOS[k]; return { x: trib.x0 + c * (trib.w + trib.gap), y: trib.y0 + r * (trib.h + trib.gap), w: trib.w, h: trib.h }; };
+  // Gift Table: bottom right, three rows of five
+  const draft = { x0: 2700, y0: top + 1650, s: 132, gap: 8 };
+  draft.rect = (r, i) => ({ x: draft.x0 + i * (draft.s + draft.gap), y: draft.y0 + r * (draft.s + draft.gap), w: draft.s, h: draft.s });
+  // Re-Gift Bin: under the Gift Table
+  const ash = { x0: 2680, y0: top + 2120, w: 150, h: 190, gap: 10 };
+  ash.rect = (c) => { const k = ['rose', 'violet', 'ivory', 'teal', 'wild'].indexOf(c); return { x: ash.x0 + k * (ash.w + ash.gap), y: ash.y0, w: ash.w, h: ash.h }; };
+  // below the board, in the middle: countdown, Advent calendar, tonight's work order
+  const below = top + Hb + 110;
+  const adv = { x0: 880, y: below, w: 206, h: 133, gap: 16 };
   adv.x = (k) => adv.x0 + k * (adv.w + adv.gap);   // k = 0 is Dec 19 (no window), 1..5 are the windows
+  const count = { x: 540, y: below - 4, w: 310, h: 140 };
+  const phase = (i) => [adv.x(6) + 70 + i * 122, below + 60];
   // C9 score string: a rounded rectangle just inside the board edge, bulging up round the top of the gauge
   const inset = 44, rc = 70, rb = meter.FR + 44;
   const pts = []; const seg = (x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
@@ -277,27 +301,21 @@ const G = (() => {
     const tx = q[0] - o[0], ty = q[1] - o[1], tl = Math.hypot(tx, ty) || 1;
     score.push({ x: p[0], y: p[1], nx: ty / tl, ny: -tx / tl });   // outward normal for a clockwise loop
   }
-  return { meter, route, shelf, adv, score, bounds: { x0: -90, y0: -30, x1: W + 90, y1: top + Hb + 90 } };
+  return { meter, arch, shelf, trib, draft, ash, adv, count, phase, score, bounds: { x0: -90, y0: -30, x1: W + 90, y1: below + 200 } };
 })();
 // the gauge's 12 stops: from the left, round the bottom, to the right (SVG angles, y down)
 G.meter.ang = LW.MULT_LABEL.map((_, i, a) => Math.PI * 0.96 - i * (Math.PI * 0.92) / (a.length - 1));
+// Mall Santa deck: top right of the board, beside the track cards
+const VIS = { x: 3000, y: BY + 82, w: 285, h: 195 };
+const prevNeedle = {};
 
-// ---- the static board: sky, tracks and printed panels, built once per game ----
+// ---- the static board: tracks and printed panels, built once per game ----
 let staticKey = '';
-function center(pts) { const n = pts.length; return [pts.reduce((a, p) => a + p[0], 0) / n, pts.reduce((a, p) => a + p[1], 0) / n]; }
-function starburst(x, y, r, rot) {
-  let rays = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + (rot || 0); const len = i % 2 ? r * 0.55 : r; rays += `<line x1="${x}" y1="${y}" x2="${(x + Math.cos(a) * len).toFixed(1)}" y2="${(y + Math.sin(a) * len).toFixed(1)}"/>`; }
-  return `<g class="burst">${rays}<circle cx="${x}" cy="${y}" r="${r * 0.12}"/></g>`;
-}
 function renderStatic() {
   const key = S.locs.map((l) => l.loc).join(',') + '|' + S.players.length;
   if (key === staticKey) return; staticKey = key;
   const st = $('#static'); let h = '';
   const at = (x, y, w, hh, cls, inner, extra, attrs) => `<div class="${cls}" style="left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}${hh ? `height:${hh}px;` : ''}${extra || ''}"${attrs ? ' ' + attrs : ''}>${inner || ''}</div>`;
-  // the sky: gold starbursts printed on the board (behind everything)
-  let sky = '';
-  [[330, 250, 120, .1], [1250, 560, 70, .3], [2350, 520, 90, .2], [3330, 260, 130, 0], [2980, 1150, 60, .4], [520, 1230, 55, .25], [3420, 1500, 75, .1]].forEach(([x, y, r, a]) => { sky += starburst(x, y, r, a); });
-  h += `<svg class="sky" viewBox="0 ${BY} 3600 2400" width="3600" height="2400" style="top:${BY}px">${sky}</svg>`;
   // toy track actions: two cards each side of the Cheer Meter
   [['rose', 640], ['violet', 1070], ['ivory', 2090], ['teal', 2520]].forEach(([c, x]) => {
     const t = C.tracks[c];
@@ -332,60 +350,62 @@ function renderStatic() {
       if (i % 5 === 0) nums += `<text x="${(p.x + p.nx * 50).toFixed(1)}" y="${(p.y + p.ny * 50).toFixed(1)}">${i}</text>`;
     });
     const B = G.bounds;
-    h += `<svg class="string" viewBox="${B.x0} 0 ${B.x1 - B.x0} ${B.y1}" width="${B.x1 - B.x0}" height="${B.y1}" style="left:${B.x0}px;top:0"><path class="wire" d="${wire}"/><g class="bulbs">${bulbs}</g><g class="nums">${nums}</g></svg>`;
+    h += `<svg class="string" viewBox="${B.x0} ${B.y0} ${B.x1 - B.x0} ${B.y1 - B.y0}" width="${B.x1 - B.x0}" height="${B.y1 - B.y0}" style="left:${B.x0}px;top:${B.y0}px"><path class="wire" d="${wire}"/><g class="bulbs">${bulbs}</g><g class="nums">${nums}</g></svg>`;
   }
-  // Sleigh Route: one straight, gap-free band
+  // Sleigh Route: one smooth arch over the locations, Sleigh Barn at the left foot, the podium at the right
   {
-    const R = G.route; let cols = '';
-    L.breath.forEach((col, ci) => {
-      cols += `<div class="rcol${col.length < 4 ? ' short' : ''}">${col.map((r, ri) => { const acts = LW.BREATH[ci][ri]; return `<div class="rc" title="${esc(F.actTitle(acts))}">${acts.map((a) => `<span class="ra">${F.act(a)}</span>`).join('')}</div>`; }).join('')}</div>`;
-    });
-    h += at(R.start.x, R.start.y, R.start.w, R.start.h, 'rstart', `<img src="${F.AS}stk/sled_sticker.webp" alt=""><b>Sleigh<br>Barn</b><small>start</small>`);
-    h += at(R.x0, R.y0, R.colW * L.breath.length, R.H, 'rband', cols, `--colw:${R.colW}px`);
-    h += at(R.finish.x, R.finish.y, R.finish.w, R.finish.h, 'rfinish', [0, 1, 2].map((k) => `<div class="fr"><span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span></div>`).join(''));
-    [[4, 'Snowfields'], [12, 'Northern Lights'], [19, 'Star’s Reach']].forEach(([ci, name]) => { h += at(R.x0 + (ci + 0.5) * R.colW - 120, R.y0 + R.H + 14, 240, 44, 'routelabel', esc(name)); });
-    h += at(R.x0, R.y0 - 74, 420, 56, 'plaque left', `${ico('Sail')} Sleigh Route`);
+    const Ar = G.arch, B = G.bounds; let paths = '', icons = '';
+    L.breath.forEach((col, ci) => col.forEach((r, ri) => {
+      const c = Ar.cell(ci, ri); const acts = LW.BREATH[ci][ri];
+      paths += `<path d="${c.path}" class="cell${col.length < 4 ? ' short' : ''}"/>`;
+      icons += at(c.x - 52, c.y - 30, 104, 60, 'rc', acts.map((a) => `<span class="ra">${F.act(a)}</span>`).join(''), '', `title="${esc(F.actTitle(acts))}"`);
+    }));
+    paths += `<path d="${Ar.startPath}" class="start"/>`;
+    [0, 1, 2].forEach((k) => { paths += `<path d="${Ar.finish(k).path}" class="finish"/>`; });
+    paths += `<path d="${Ar.sector(Ar.ri, Ar.ro, Ar.a0 + Ar.cap, Ar.a1 - Ar.cap)}" class="outline"/>`;
+    h += `<svg class="arch" viewBox="${B.x0} ${B.y0} ${B.x1 - B.x0} ${B.y1 - B.y0}" width="${B.x1 - B.x0}" height="${B.y1 - B.y0}" style="left:${B.x0}px;top:${B.y0}px">${paths}</svg>` + icons;
+    const [sx, sy] = Ar.startPos; h += at(sx - 70, sy - 70, 140, 140, 'rstart', `<b>Sleigh<br>Barn</b><small>start</small>`);
+    [0, 1, 2].forEach((k) => { const [fx, fy] = Ar.finish(k).pos; h += at(fx - 70, fy - 50, 140, 100, 'rfin', `<span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span>`); });
+    h += at(Ar.cx - 210, Ar.cy - Ar.ri + 26, 420, 56, 'plaque', `${ico('Sail')} Sleigh Route`);
   }
-  // Elves on the Shelf: 9 / 7 / 4, the Cheer level on the left, six spaces on the shelf, night's end below
+  // Elves on the Shelf
   {
     const Sh = G.shelf;
-    h += at(Sh.x0, Sh.y0 - 110, 560, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
+    h += at(Sh.x0, Sh.y0 - 100, 520, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
     for (const row of [9, 7, 4]) {
       const y = Sh.rowY(row); const fd = L.flight_data.find((f) => f.row === row);
-      h += at(Sh.x0, y - 6, Sh.label - 12, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`);
-      h += at(Sh.x0 + Sh.label - 10, y + Sh.size + 2, 6 * Sh.sp + 18, 22, 'plank', '');
+      h += at(Sh.x0, y - 6, Sh.label - 10, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`);
+      h += at(Sh.x0 + Sh.label - 8, y + Sh.size + 2, 6 * Sh.sp + 14, 20, 'plank', '');
       for (let j = 0; j < 6; j++) { const s = Sh.spot(row, j); const acts = LW.FLIGHT[row][j]; h += at(s.x, s.y, s.w, s.h, 'shelfspot', acts.map((a) => F.act(a)).join(''), '', `title="${esc(F.actTitle(acts))}"`); }
-      if (fd) h += at(Sh.x0 + Sh.label - 10, y + Sh.size + 32, 6 * Sh.sp + 18, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
+      if (fd) h += at(Sh.x0 + Sh.label - 8, y + Sh.size + 30, 6 * Sh.sp + 14, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
     }
   }
   // Letters to Santa, Mall Santa deck, Gift Table, Re-Gift Bin
-  const tr = L.tribute; const lab = { Draw: 'Letters', 1: '', 2: '', 3: '', 4: '', Discard: 'Dead letters' };
-  for (const [k, [x, y, w, hh]] of Object.entries(tr)) h += at(bx(x) + 6, byy(y) + 4, w * PX - 12, hh * PX - 8, 'slotline card', `<span>${esc(lab[k] || k)}</span>`);
-  h += at(bx(tr.Draw[0]), byy(tr.Draw[1]) - 70, 560, 56, 'plaque left', `${ico('Draw_Tribute_card')} Letters to Santa`);
+  const lab = { Draw: 'Letters', Discard: 'Dead letters' };
+  for (const k of ['Draw', '1', '2', '3', '4', 'Discard']) { const r = G.trib.rect(k); h += at(r.x, r.y, r.w, r.h, 'slotline card', `<span>${esc(lab[k] || '')}</span>`); }
+  h += at(G.trib.x0, G.trib.y0 - 72, 520, 56, 'plaque left', `${ico('Draw_Tribute_card')} Letters to Santa`);
   h += at(VIS.x, VIS.y, VIS.w, VIS.h, 'slotline', '<span>Mall Santas</span>');
-  L.draft.forEach((row, r) => { row.forEach(([x, y, w, hh]) => { h += at(bx(x) + 4, byy(y) + 4, w * PX - 8, hh * PX - 8, 'slotline tile', ''); }); const [x, y] = row[0]; h += at(bx(x) - 66, byy(y) + 40, 52, 70, 'rownum', `<span>${r + 1}</span>`); });
-  { const [x, y] = L.draft[0][0]; h += at(bx(x) + 120, byy(y) - 90, 520, 56, 'plaque left', `${ico('Take_tiles_from_draft_row')} Gift Table`); }
-  for (const [c, [x, y, w, hh]] of Object.entries(L.ash)) h += at(bx(x) + 4, byy(y) + 4, w * PX - 8, hh * PX - 8, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c])}</i>`);
-  { const r0 = L.ash.rose; h += at(bx(r0[0]), byy(r0[1]) - 76, 520, 56, 'plaque left', `${ico('regift-bin')} Re-Gift Bin`); }
-  // tonight's work order
+  for (let r = 0; r < 3; r++) { for (let i = 0; i < 5; i++) { const c = G.draft.rect(r, i); h += at(c.x + 3, c.y + 3, c.w - 6, c.h - 6, 'slotline tile', ''); } const c = G.draft.rect(r, 0); h += at(c.x - 64, c.y + 40, 52, 52, 'rownum', `<span>${r + 1}</span>`); }
+  h += at(G.draft.x0 + 130, G.draft.y0 - 72, 460, 56, 'plaque left', `${ico('Take_tiles_from_draft_row')} Gift Table`);
+  for (const c of ['rose', 'violet', 'ivory', 'teal', 'wild']) { const r = G.ash.rect(c); h += at(r.x, r.y, r.w, r.h, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c])}</i>`); }
+  h += at(G.ash.x0 - 380, G.ash.y0 + 60, 360, 56, 'plaque', `${ico('regift-bin')} Re-Gift Bin`);
+  // below the board: tonight's work order
   const PH_ICON = ['clock', 'advent-star', 'bow', 'Flight_placement', 'Consumption', 'Take_tiles_from_draft_row', 'Replenish'];
-  L.phases.forEach(([x, y], i) => { h += at(bx(x) - 52, byy(y) - 60, 104, 104, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`); if (i) h += at(bx(x) - 82, byy(y) - 26, 24, 36, 'chev', '›'); });
+  for (let i = 0; i < 7; i++) { const [x, y] = G.phase(i); h += at(x - 50, y - 50, 100, 100, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`); if (i) h += at(x - 73, y - 18, 24, 36, 'chev', '›'); }
   // North Pole locations (the shuffled map is fixed for the whole game)
   S.locs.forEach((Lc, i) => { const cell = L.locations[i]; h += at(bx(cell[0]), byy(cell[1]), 300, 300, 'locwrap', F.locHTML(Lc.loc), '', `data-i="${i}"`); });
   st.innerHTML = h;
   st.querySelectorAll('.locwrap').forEach((n, i) => { const d = S.locs[i].loc; zoomable(n, () => F.locHTML(d), 420); });
 }
-// Mall Santa deck: top right of the board, beside the track cards
-const VIS = { x: 3000, y: BY + 82, w: 285, h: 195 };
-const prevNeedle = {};
 
 function renderBoard() {
   renderStatic();
   const layer = $('#layer'); layer.innerHTML = '';
   const add = (e) => { layer.appendChild(e); return e; };
   const node = (cls, x, y, w, h, html) => { const d = el('div', cls, html); Object.assign(d.style, { left: x + 'px', top: y + 'px' }); if (w) d.style.width = w + 'px'; if (h) d.style.height = h + 'px'; return d; };
-  // Advent calendar above the board: Dec 19 has no window, then one window per night
-  const A = G.adv;
+  // below the board: countdown and the Advent calendar (Dec 19 has no window, then one window per night)
+  const A = G.adv, CD = G.count;
+  add(node('countdown', CD.x, CD.y, CD.w, CD.h, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`));
   const y1 = node('omen first', A.x(0), A.y, A.w, A.h, `<b>${esc(C.night(1))}</b><span>No Advent window tonight</span>`); if (S.year === 1) y1.classList.add('now'); add(y1);
   S.omens.forEach((o, i) => {
     const d = node('omen', A.x(i + 1), A.y, A.w, A.h, scaled(F.adventHTML(o, i + 2), ADV[0], ADV[1], A.w, A.h));
@@ -395,60 +415,59 @@ function renderBoard() {
     S.players.forEach((P, p) => P.omenTok.forEach((t, k) => { if (t !== o) return; const s = el('span', 'otok', piece('peek', P.key, 40)); s.title = `${pname(p)}’s Peek token`; s.dataset.k = `omen-${p}-${k}`; s.dataset.snd = 'place'; toks.appendChild(s); }));
     d.appendChild(toks); add(d);
   });
-  add(node('countdown', 2330, 150, 300, 140, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`));
-  // Elves, Christmas Trees and crew stand on the location's picture, never on its printed panel
+  // Elves (one wooden token per Elf), Christmas Trees and crew stand on the location's picture, never on its printed panel
   S.locs.forEach((Lc, i) => {
     const cell = L.locations[i]; const x = bx(cell[0]), y = byy(cell[1]); const centre = Lc.loc === 14 || Lc.loc === 15;
-    const row = node('gwrow' + (centre ? ' centre' : ''), x + 14, y + 54, centre ? 168 : 160, centre ? 90 : 150);
-    Lc.gw.forEach((n, p) => { if (!n) return; const g = el('div', 'g', piece('elf', S.players[p].key, centre ? 46 : 56) + (n > 1 ? `<b>${n}</b>` : '')); g.title = `${pname(p)}: ${n} ${n > 1 ? 'Elves' : 'Elf'}`; g.dataset.k = `gw-${i}-${p}`; g.dataset.n = n; row.appendChild(g); });
+    const total = Lc.gw.reduce((a, n) => a + n, 0);
+    const eh = total <= 6 ? (centre ? 44 : 54) : total <= 12 ? (centre ? 36 : 44) : (centre ? 30 : 36);
+    const row = node('gwrow' + (centre ? ' centre' : ''), x + 14, y + 54, centre ? 168 : 166, centre ? 74 : 136);
+    row.style.setProperty('--eh', eh + 'px');
+    Lc.gw.forEach((n, p) => { for (let k = 0; k < n; k++) { const g = el('div', 'g', piece('elf', S.players[p].key, eh)); g.title = `${pname(p)}: ${n} ${n > 1 ? 'Elves' : 'Elf'}`; g.dataset.k = `gw-${i}-${p}-${k}`; row.appendChild(g); } });
     add(row);
     if (Lc.lantern !== null) { const t = node('piece tree', x + 233, y + 52, 0, 0, piece('tree', S.players[Lc.lantern].key, 66)); t.dataset.k = `lan-${i}`; t.dataset.snd = 'place'; t.title = `${pname(Lc.lantern)}’s Christmas Tree`; add(t); }
   });
   const here = {};
   S.players.forEach((P, p) => { (here[P.preacher] = here[P.preacher] || []).push(p); });
   for (const [i, ps] of Object.entries(here)) {
-    const cell = L.locations[i]; const centre = S.locs[i].loc === 14 || S.locs[i].loc === 15; const mh = centre ? 80 : 104;
-    const foot = byy(cell[1]) + (centre ? 144 : 204);   // bottom of the picture window
+    const cell = L.locations[i]; const centre = S.locs[i].loc === 14 || S.locs[i].loc === 15; const mh = centre ? 80 : 100;
+    const foot = byy(cell[1]) + (centre ? 128 : 190);   // bottom of the picture window
     ps.forEach((p, k) => {
-      const m = node('piece crew', bx(cell[0]) + 200 + (k - (ps.length - 1) / 2) * (ps.length > 3 ? 30 : 42) - mh * 0.3, foot - mh, 0, 0, piece('crew', S.players[p].key, mh));
+      const m = node('piece crew', bx(cell[0]) + 205 + (k - (ps.length - 1) / 2) * (ps.length > 3 ? 28 : 40) - mh * 0.3, foot - mh, 0, 0, piece('crew', S.players[p].key, mh));
       m.style.zIndex = 10; m.title = pname(p); m.dataset.k = 'pre-' + p; m.dataset.snd = 'place'; add(m);
     });
   }
   // Letters to Santa: deck, the four open letters, dead letters
-  const tr = L.tribute;
-  const cardAt = (rect, html, k) => { const [x, y, w, h] = rect; const d = node('cardslot', bx(x) + 10, byy(y) + 6, w * PX - 20, h * PX - 12, scaled(html, LETTER[0], LETTER[1], w * PX - 20, h * PX - 12)); if (k) d.dataset.k = k; return add(d); };
-  if (S.tdeck.length) cardAt(tr.Draw, F.letterBack(S.tdeck.length));
-  S.trow.forEach((c, i) => { if (c) { const d = cardAt(tr[String(i + 1)], F.letterHTML(c), 'tr-' + c); zoomable(d, zLetter(c), 300); d.dataset.snd = 'card'; d.dataset.from = 'deck'; } });
-  if (S.tdisc.length) { const d = cardAt(tr.Discard, F.letterHTML(S.tdisc[S.tdisc.length - 1])); d.classList.add('dead'); add(node('badge', bx(tr.Discard[0]) + 20, byy(tr.Discard[1]) + 10, 0, 0, S.tdisc.length)); }
+  const cardAt = (k, html, dk) => { const r = G.trib.rect(k); const d = node('cardslot', r.x + 6, r.y + 6, r.w - 12, r.h - 12, scaled(html, LETTER[0], LETTER[1], r.w - 12, r.h - 12)); if (dk) d.dataset.k = dk; return add(d); };
+  if (S.tdeck.length) cardAt('Draw', F.letterBack(S.tdeck.length));
+  S.trow.forEach((c, i) => { if (c) { const d = cardAt(String(i + 1), F.letterHTML(c), 'tr-' + c); zoomable(d, zLetter(c), 300); d.dataset.snd = 'card'; d.dataset.from = 'deck'; } });
+  if (S.tdisc.length) { const d = cardAt('Discard', F.letterHTML(S.tdisc[S.tdisc.length - 1])); d.classList.add('dead'); const r = G.trib.rect('Discard'); add(node('badge', r.x + 14, r.y + 10, 0, 0, S.tdisc.length)); }
   if (S.vdeck.length) add(node('cardslot', VIS.x + 8, VIS.y + 8, VIS.w - 16, VIS.h - 16, scaled(F.msBack(S.vdeck.length), 400, 270, VIS.w - 16, VIS.h - 16)));
   // Gift Table
-  S.draft.forEach((row, r) => row.forEach((id, i) => { const [x, y, w, h] = L.draft[r][i]; const d = node('tilewrap', bx(x), byy(y), w * PX, h * PX, F.tileHTML(id)); d.dataset.k = 'dr-' + id; d.dataset.snd = 'tile'; d.dataset.flip = 1; add(d); zoomable(d, zTile(id), 240); }));
-  { const [x, y] = L.draft[0][0]; const b = node('badge big', bx(x) - 10, byy(y) - 90, 0, 0, `${ico('Take_tiles_from_draft_row')} ${S.bag.length}`); b.title = 'Presents left in the Gift Pile'; add(b); }
+  S.draft.forEach((row, r) => row.forEach((id, i) => { const c = G.draft.rect(r, i); const d = node('tilewrap', c.x, c.y, c.w, c.h, F.tileHTML(id)); d.dataset.k = 'dr-' + id; d.dataset.snd = 'tile'; d.dataset.flip = 1; add(d); zoomable(d, zTile(id), 240); }));
+  { const b = node('badge big', G.draft.x0 - 20, G.draft.y0 - 72, 0, 0, `${ico('Take_tiles_from_draft_row')} ${S.bag.length}`); b.title = 'Presents left in the Gift Pile'; add(b); }
   // Re-Gift Bin: each pile centred in its bin
   const binOf = (id) => { const c = DATA.tiles[id].colours[0]; return L.ash[c] ? c : 'wild'; };
   const bins = {}; for (const id of S.ash) (bins[binOf(id)] = bins[binOf(id)] || []).push(id);
   for (const [c, ids] of Object.entries(bins)) {
-    const r = L.ash[c] || L.ash.wild; if (!r) continue; const [x, y, w, h] = r;
-    const s = 116, stp = ids.length > 1 ? Math.min(12, 40 / (ids.length - 1)) : 0, pile = s + stp * (ids.length - 1);
-    const left = bx(x) + (w * PX - s) / 2, top = byy(y) + 30 + (h * PX - 30 - pile) / 2;
+    const r = G.ash.rect(c);
+    const s = 112, stp = ids.length > 1 ? Math.min(12, 40 / (ids.length - 1)) : 0, pile = s + stp * (ids.length - 1);
+    const left = r.x + (r.w - s) / 2, top = r.y + 26 + (r.h - 26 - pile) / 2;
     ids.forEach((id, k) => { const d = node('tilewrap', left, top + k * stp, s, s, F.tileHTML(id)); d.dataset.k = 'ash-' + id; d.dataset.snd = 'tile'; add(d); zoomable(d, zTile(id), 240); });
-    if (ids.length > 1) add(node('badge', bx(x) + w * PX - 34, byy(y) + h * PX - 34, 0, 0, ids.length));
+    if (ids.length > 1) add(node('badge', r.x + r.w - 34, r.y + r.h - 34, 0, 0, ids.length));
   }
-  // Sleigh Route: tailwinds under their columns, and the sleds
-  const R = G.route;
-  for (const [colS, toks] of Object.entries(S.updrafts)) toks.forEach((v) => { const ci = +colS - 1; const u = node('updraft', R.x0 + (ci + 0.5) * R.colW + (v === 3 ? -36 : 36), R.y0 + R.H + 40, 0, 0, `<svg viewBox="0 0 34 34"><use href="#tailwind-token"/></svg><b>${v}</b>`); u.title = `Tailwind token: ${v} Cheer`; add(u); });
-  const sleds = {};
+  // Sleigh Route: the sleds
+  const Ar = G.arch; const sleds = {};
   S.players.forEach((P, p) => {
     if (P.kite.removed) return;
     let cx, cy;
-    if (P.kite.finished) [cx, cy] = R.finishPos(Math.min(2, S.finished.indexOf(p)));
-    else if (P.kite.col === 0) { cx = R.start.x + R.start.w / 2 + 10; cy = R.start.y + R.start.h / 2; }
-    else { const c = R.cell(P.kite.col - 1, P.kite.row); cx = c.x + c.w / 2; cy = c.y + c.h / 2; }
-    const key = cx + ',' + cy; const k = sleds[key] = (sleds[key] || 0) + 1;
-    const d = node('piece sled', cx - 32 + (k - 1) * 14, cy - 30 + (k - 1) * 18, 0, 0, piece('sled', P.key, 46)); d.style.zIndex = 12; d.title = `${pname(p)}’s sled`; d.dataset.k = 'kite-' + p; d.dataset.snd = 'slide'; add(d);
+    if (P.kite.finished) [cx, cy] = Ar.finish(Math.min(2, S.finished.indexOf(p))).pos;
+    else if (P.kite.col === 0) [cx, cy] = Ar.startPos;
+    else { const c = Ar.cell(P.kite.col - 1, P.kite.row); cx = c.x; cy = c.y; }
+    const key = Math.round(cx) + ',' + Math.round(cy); const k = sleds[key] = (sleds[key] || 0) + 1;
+    const d = node('piece sled', cx - 30 + (k - 1) * 14, cy - 30 + (k - 1) * 16, 0, 0, piece('sled', P.key, 46)); d.style.zIndex = 12; d.title = `${pname(p)}’s sled`; d.dataset.k = 'kite-' + p; d.dataset.snd = 'slide'; add(d);
   });
   // Elves on the Shelf
-  for (const row of [4, 7, 9]) S.flight[row].forEach((o, j) => { if (o === null) return; const s = G.shelf.spot(row, j); const d = node('piece shelfelf', s.x + 10, s.y - 20, 0, 0, piece('elf', S.players[o].key, 84)); d.style.zIndex = 12; d.dataset.k = `fl-${row}-${j}`; d.dataset.snd = 'place'; d.title = `${pname(o)}’s Elf on the Shelf`; add(d); });
+  for (const row of [4, 7, 9]) S.flight[row].forEach((o, j) => { if (o === null) return; const s = G.shelf.spot(row, j); const d = node('piece shelfelf', s.x + 8, s.y - 22, 0, 0, piece('elf', S.players[o].key, 80)); d.style.zIndex = 12; d.dataset.k = `fl-${row}-${j}`; d.dataset.snd = 'place'; d.title = `${pname(o)}’s Elf on the Shelf`; add(d); });
   // Cheer Meter needles, one per player in their colour; players on the same stop fan out a little
   const M = G.meter; const multN = {};
   S.players.forEach((P, p) => {
@@ -462,12 +481,11 @@ function renderBoard() {
   { const vp = Math.min(viewP, S.players.length - 1); const v = String(S.players[vp].favour).padStart(3, '0');
     add(node(`odo ${pcls(vp)}`, M.cx - 90, M.cy - 128, 180, 64, `${[...v].map((c) => `<b>${c}</b>`).join('')}<small>${esc(pname(vp))}’s Cheer</small>`));
     add(node('hub', M.cx - 38, M.cy - 38, 76, 76, '<i></i>')); }
-  // score counters: a wooden Cheer piece and a wooden Belief piece per player, standing on their bulb
+  // score counters: a wooden Cheer piece and a wooden Belief piece per player, standing just inside the string
   const sc = {};
   S.players.forEach((P, p) => {
     for (const pile of ['favour', 'tribute']) {
       const v = P[pile]; const i = v % G.score.length; const b = G.score[i]; const k = sc[i] = (sc[i] || 0) + 1;
-      // stand just inside the string, beside the bulb; pieces sharing a bulb step further in
       const along = ((k - 1) % 3 - 1) * 54, inward = 50 + Math.floor((k - 1) / 3) * 58;
       const cx = b.x - b.nx * inward - b.ny * along, cy = b.y - b.ny * inward + b.nx * along;
       const mh = 66;
@@ -477,7 +495,7 @@ function renderBoard() {
   });
   // tonight's phase marker
   const ph = { omen: 1, bonfire: 2, yearEnd: 3, consumption: 4, draft: 5, replenish: 6 }[S.phase];
-  if (ph !== undefined) { const pos = L.phases[ph]; add(node('phase', bx(pos[0]), byy(pos[1]) - 8, 0, 0, piece('bell', null, 54))); }
+  if (ph !== undefined) { const [x, y] = G.phase(ph); add(node('phase', x, y - 8, 0, 0, piece('bell', null, 54))); }
   renderHot(layer);
   animateDiff(layer, 'board');
 }
@@ -486,16 +504,16 @@ function renderBoard() {
 function boardRect(t) {
   switch (t.k) {
     case 'loc': { const c = L.locations[t.i]; return [bx(c[0]), byy(c[1]), 300, 300]; }
-    case 'breath': { const c = G.route.cell(t.col - 1, t.row); return [c.x, c.y, c.w, c.h]; }
-    case 'finish': { const f = G.route.finish; return [f.x, f.y, f.w, f.h]; }
+    case 'breath': { const c = G.arch.cell(t.col - 1, t.row); return [c.x - 50, c.y - 44, 100, 88, 1]; }
+    case 'finish': { const [x, y] = G.arch.finish(1).pos; return [x - 110, y - 170, 220, 340]; }
     case 'flight': { const s = G.shelf.spot(t.row, t.j); return [s.x - 4, s.y - 4, s.w + 8, s.h + 8, 1]; }
-    case 'draft': { const c = L.draft[t.r][t.i]; return c ? [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX] : null; }
-    case 'trow': { const c = L.tribute[String(t.i + 1)]; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
-    case 'tdeck': { const c = L.tribute.Draw; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
-    case 'ash': { const c = L.ash[t.c] || L.ash.wild; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
-    case 'ashtile': { const c0 = DATA.tiles[t.id].colours[0]; const c = L.ash[c0] || L.ash.wild; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
+    case 'draft': { if (!S.draft[t.r] || t.i >= 5) return null; const c = G.draft.rect(t.r, t.i); return [c.x, c.y, c.w, c.h]; }
+    case 'trow': { const r = G.trib.rect(String(t.i + 1)); return [r.x, r.y, r.w, r.h]; }
+    case 'tdeck': { const r = G.trib.rect('Draw'); return [r.x, r.y, r.w, r.h]; }
+    case 'ash': { const r = G.ash.rect(L.ash[t.c] ? t.c : 'wild'); return [r.x, r.y, r.w, r.h]; }
+    case 'ashtile': { const c0 = DATA.tiles[t.id].colours[0]; const r = G.ash.rect(L.ash[c0] ? c0 : 'wild'); return [r.x, r.y, r.w, r.h]; }
     case 'omen': return [G.adv.x(t.i + 1) - 6, G.adv.y - 6, G.adv.w + 12, G.adv.h + 12];
-    case 'tilebag': { const c = L.draft[0][0]; return [bx(c[0]) - 20, byy(c[1]) - 100, 140, 70]; }
+    case 'tilebag': return [G.draft.x0 - 30, G.draft.y0 - 80, 140, 72];
   }
   return null;
 }
@@ -691,7 +709,7 @@ function animateDiff(root, scope) {
   const nodes = root.querySelectorAll('[data-k]');
   const before = prevPos[scope] || {}; const now = {};
   const first = !diffReady[scope];
-  let deck = null; if (L.tribute && L.tribute.Draw) deck = { x: bx(L.tribute.Draw[0]) + 10, y: byy(L.tribute.Draw[1]) + 6 };
+  const dr = G.trib.rect('Draw'); const deck = { x: dr.x + 6, y: dr.y + 6 };
   nodes.forEach((n) => {
     const k = n.dataset.k; const p = posOf(n, root); const cnt = +(n.dataset.n || 1);
     now[k] = { x: p ? p.x : null, y: p ? p.y : null, n: cnt };
