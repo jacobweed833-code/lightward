@@ -540,6 +540,8 @@ function renderStatic() {
   st.querySelectorAll('.locwrap').forEach((n, i) => { const d = S.locs[i].loc; zoomable(n, () => F.locHTML(d), 420); });
 }
 
+// which Re-Gift Bin a present belongs in (shared by the board and the chimney slide)
+const binOf = (id) => { const c = DATA.tiles[id].colours[0]; return L.ash[c] ? c : 'wild'; };
 function renderBoard() {
   renderStatic();
   const layer = $('#layer'); layer.innerHTML = '';
@@ -588,7 +590,6 @@ function renderBoard() {
   S.draft.forEach((row, r) => row.forEach((id, i) => { const c = G.draft.rect(r, i); const d = node('tilewrap', c.x, c.y, c.w, c.h, F.tileHTML(id)); d.dataset.k = 'dr-' + id; d.dataset.snd = 'tile'; d.dataset.flip = 1; add(d); zoomable(d, zTile(id), 240); }));
   { const b = node('badge big', G.draft.x0 - 20, G.draft.y0 - 72, 0, 0, `${ico('Take_tiles_from_draft_row')} ${S.bag.length}`); b.title = 'Presents left in the Gift Pile'; add(b); }
   // Re-Gift Bin: each pile centred in its bin
-  const binOf = (id) => { const c = DATA.tiles[id].colours[0]; return L.ash[c] ? c : 'wild'; };
   const bins = {}; for (const id of S.ash) (bins[binOf(id)] = bins[binOf(id)] || []).push(id);
   for (const [c, ids] of Object.entries(bins)) {
     const r = G.ash.rect(c);
