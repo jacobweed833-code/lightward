@@ -615,3 +615,86 @@ body.anim-instant #layer .ring.aipick, body.anim-instant .chip.acting .por { ani
   box-shadow: 0 0 0 4px rgba(251,246,232,.85), 0 0 60px 18px rgba(254,229,71,.45); z-index: 31; pointer-events: none; animation: pickRing .45s ease-out both; }
 /* phase banner in the same wool */
 #banner { background: var(--knit-lt), var(--wool-red); border: 0; box-shadow: var(--felt), 0 14px 30px rgba(0,0,0,.35); outline: 3px dashed rgba(251,246,232,.85); outline-offset: -10px; }
+
+/* ===== Stage 4B: tactile weight, consequences, ambient life, finale ===== */
+/* weight on hover and pickup: things lift a few pixels and their shadow softens and spreads; a press dips them
+   (anticipation). Uses the independent translate / scale properties so it never fights a piece's own transform. */
+#layer .tilewrap, #layer .cardslot, #layer .omen, #layer .piece, #tray .cell .tile, #tray .fc, #decide .ctile, #decide .opt, .chair.full, #static .locwrap {
+  transition: translate .16s cubic-bezier(.2,.8,.2,1), scale .16s cubic-bezier(.2,.8,.2,1), filter .16s ease-out; }
+#layer .tilewrap:hover, #layer .cardslot:hover, #layer .omen:hover, #tray .fc:hover, #decide .ctile:hover, .chair.full:hover {
+  translate: 0 -4px; filter: drop-shadow(3px 10px 8px rgba(30,36,60,.38)); }
+#tray .cell .tile:hover, #layer .piece:hover { translate: 0 -3px; filter: drop-shadow(2px 8px 6px rgba(30,36,60,.4)); }
+#static .locwrap:hover { translate: 0 -3px; filter: drop-shadow(4px 12px 10px rgba(30,36,60,.35)); z-index: 2; }
+#layer .hot:active, #tray .hotp:active, #decide .ctile:active, #decide .opt:active { scale: .975; translate: 0 1px; transition-duration: .07s; }
+/* score deltas: stitched wool tags that rise from where the action happened */
+.delta { position: fixed; z-index: var(--z-toast); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; transform: translate(-50%,-50%); will-change: transform, opacity; }
+.delta span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px 4px 10px; border-radius: 999px; white-space: nowrap; font: 400 21px/1 var(--font-display);
+  background: var(--knit), var(--wool); box-shadow: inset 0 0 0 3px var(--pc), var(--felt); outline: 1.5px dashed var(--thread-red); outline-offset: -6px; color: var(--ink); }
+.delta span.up { color: #1E6B3C; } .delta span.dn { color: var(--brand-cherry); background: var(--knit), #F3E3DA; }
+.delta .ico { width: 22px; height: 22px; }
+.flytile { position: fixed; z-index: var(--z-toast); pointer-events: none; will-change: transform, opacity; filter: drop-shadow(3px 8px 6px rgba(30,36,60,.4)); }
+.flytile .tile { width: 100%; height: 100%; }
+/* ambient table life: tonight's Advent door breathes a warm glow; the phase bell sways now and then */
+#layer .omen.now::after { content: ""; position: absolute; inset: -14px; border-radius: 24px; pointer-events: none; box-shadow: 0 0 34px 14px rgba(255,214,120,.75); opacity: .35; animation: breathe 3.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 1; } }
+#layer .phase .vmeeple { transform-origin: 50% 8%; animation: bellSway 6s ease-in-out infinite; }
+@keyframes bellSway { 0%, 80%, 100% { rotate: 0deg; } 85% { rotate: 9deg; } 90% { rotate: -7deg; } 95% { rotate: 3deg; } }
+body.anim-instant #layer .omen.now::after, body.anim-instant #layer .phase .vmeeple { animation: none; }
+/* finale */
+.finale .ftitle { margin: 4px 0 0; font: 400 40px/1.05 var(--font-display); color: var(--brand-cherry); }
+.finale .fsub { margin: 4px 0 16px; font: italic 400 18px/1.2 var(--font-story); color: var(--ink-soft); }
+.fgrid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.fcard { position: relative; width: 170px; padding: 30px 12px 12px; border-radius: 18px; background: var(--knit), var(--wool); box-shadow: inset 0 0 0 5px var(--pc), var(--felt); outline: 2px dashed var(--thread-red); outline-offset: -11px;
+  transition: opacity .4s, filter .4s, scale .4s cubic-bezier(.3,.7,.3,1); }
+.fcard .fhead { display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 0; } .fcard .fhead b { font: 400 21px/1.1 var(--font-display); color: var(--pc-ink, var(--ink)); }
+.fcard .piles { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+.fcard .pile { position: relative; width: 66px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.fcard .pile .bar { width: 34px; height: 96px; border-radius: 8px; background: rgba(36,39,44,.08); box-shadow: inset 0 0 0 2px rgba(36,39,44,.15); overflow: hidden; display: flex; align-items: flex-end; }
+.fcard .pile .bar i { display: block; width: 100%; height: 100%; transform-origin: 50% 100%; transform: scaleY(0); transition: transform .35s cubic-bezier(.3,.7,.3,1); }
+.fcard .pile.c .bar i { background: var(--knit-lt), var(--wool-red); } .fcard .pile.t .bar i { background: var(--knit-lt), var(--wool-pine); }
+.fcard .pile b { font: 400 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.fcard .pile small { display: inline-flex; align-items: center; gap: 3px; font: 700 11px/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.fcard .pile small .ico { width: 16px; height: 16px; }
+.fcard .pile.big .bar { box-shadow: inset 0 0 0 2px rgba(36,39,44,.15), 0 0 0 3px var(--brand-lemon), 0 0 18px 4px rgba(254,229,71,.6); }
+.fcard .half { position: absolute; left: 50%; top: 42px; transform: translate(-50%,-50%) rotate(-12deg); opacity: 0; font: 400 46px/1 var(--font-display); font-style: normal; color: var(--brand-cherry); text-shadow: 0 0 0 #fff, 2px 2px 0 #FBF6E8; pointer-events: none; }
+.fcard .gone { position: absolute; left: 50%; top: 10px; font: 400 22px/1 var(--font-display); color: var(--brand-cherry); pointer-events: none; }
+.fcard .notes { min-height: 62px; margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font: 600 12.5px/1.2 var(--font-ui); color: var(--ink-soft); }
+.fcard .ftotal { margin-top: 6px; padding-top: 6px; border-top: 2px dashed rgba(163,71,62,.35); }
+.fcard .ftotal small { display: block; font: 700 11px/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+.fcard .ftotal b { font: 400 40px/1.05 var(--font-display); color: var(--pc-ink, var(--ink)); font-variant-numeric: tabular-nums; }
+.fcard .crown { position: absolute; left: 50%; top: -30px; transform: translate(-50%,0); width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; opacity: 0;
+  background: var(--knit-lt), var(--brand-lemon); box-shadow: inset 0 0 0 4px var(--wool-red), var(--felt); z-index: 2; }
+.fcard .crown .ico { width: 40px; height: 40px; }
+.fcard.win { scale: 1.05; z-index: 1; box-shadow: inset 0 0 0 5px var(--pc), 0 0 0 4px var(--brand-lemon), 0 0 40px 10px rgba(254,229,71,.55), var(--felt); }
+.fcard.win .crown { opacity: 1; }
+.fcard.dim { opacity: .72; filter: saturate(.7); }
+.fskip { margin-top: 14px; border: 0; background: none; font: 600 14px/1 var(--font-ui); color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+.frest h1 { margin-top: 18px; }
+/* reduced motion: no ambient loops, no hover travel, no lifts; colour and timing still carry the information */
+@media (prefers-reduced-motion: reduce) {
+  #layer .omen.now::after, #layer .phase .vmeeple, .chip.acting .por, #layer .ring.aipick, #layer .hot, #tray .hotp { animation: none !important; }
+  #layer .tilewrap:hover, #layer .cardslot:hover, #layer .omen:hover, #tray .fc:hover, #decide .ctile:hover, .chair.full:hover, #tray .cell .tile:hover, #layer .piece:hover, #static .locwrap:hover { translate: none; }
+  .chip.acting, .fcard.win { translate: none; scale: none; transform: none; }
+  .fcard .pile .bar i { transition: none; }
+}
+.fgrid { margin-top: 30px; } .fcard .gone { top: -18px; }
+/* paint isolation: the printed board (background, arch, locations, panels) never changes during a move, so it
+   lives on its own compositing layers and is not repainted when the pieces layer is rebuilt */
+#boardbase, #static { will-change: transform; }
+#layer { contain: layout style; }
+/* every looping glow is compositor-only (opacity / transform on a promoted layer), so nothing on the board is
+   repainted between moves: the pulses used to animate box-shadow, which repainted the whole board each frame */
+@keyframes glowPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.hot { animation: none; box-shadow: 0 0 0 4px var(--ink); }
+.hot::after { content: ""; position: absolute; inset: -7px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 50px 14px rgba(254,229,71,.55); will-change: opacity; animation: glowPulse 1.6s var(--ease-in-out) infinite; }
+.hot:hover::after, .hot.hl::after { animation: none; opacity: 1; box-shadow: 0 0 70px 24px rgba(254,229,71,.85); }
+.cell.hotp { animation: none; box-shadow: 0 0 0 .9cqw var(--ink); }
+.cell.hotp::after { content: ""; position: absolute; inset: -.2cqw; border-radius: inherit; pointer-events: none; z-index: 4; box-shadow: 0 0 2.5cqw 1cqw rgba(254,229,71,.8); will-change: opacity; animation: glowPulse 1.6s infinite; }
+#trayhead .tcall { animation: none; position: relative; }
+#trayhead .tcall::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 4px rgba(254,229,71,.5); will-change: opacity; animation: glowPulse 1.6s infinite reverse; pointer-events: none; }
+#layer .phase { will-change: transform; }
+#layer .phase .vmeeple, #layer .omen.now::after, .chip.acting .por { will-change: transform, opacity; }
+#layer .omen.now::after { box-shadow: 0 0 34px 14px rgba(255,214,120,.75); }
+@media (prefers-reduced-motion: reduce) { .hot::after, .cell.hotp::after, #trayhead .tcall::after { animation: none; opacity: .8; } }
+body.anim-instant .hot::after, body.anim-instant .cell.hotp::after { animation: none; opacity: .85; }
+#stage, #layer, #tray, #rail, #decide, #hud { will-change: transform; }

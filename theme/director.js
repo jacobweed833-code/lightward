@@ -13,6 +13,9 @@
     instant: { f: 0,   think: 0,   beat: 0,   hold: 0,   hand: 0,    handAI: 0,   ring: 0 },
   };
   let mode = 'normal';
+  // prefers-reduced-motion: keep the sequencing (it carries information) but drop travel, particles and loops
+  const mq = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reduced = !!(mq && mq.matches);
   try { const v = root.localStorage.getItem(KEY); if (SPEEDS[v]) mode = v; } catch (e) {}
   let owner = 0, seq = 0, token = 0, chain = Promise.resolve();
   const subs = new Set();
@@ -24,6 +27,9 @@
     get f() { return SPEEDS[mode].f; },
     ms(kind) { return SPEEDS[mode][kind] || 0; },
     get instant() { return mode === 'instant'; },
+    get reduced() { return reduced; },
+    // decorative motion (travel arcs, particles, filament sweeps, hops): off at Instant and under reduced motion
+    get juice() { return mode !== 'instant' && !reduced; },
     // the input lock: begin() hands the lock to a new job and returns its id; only that id can end() it
     get busy() { return owner !== 0; },
     begin() { owner = ++seq; note(); return owner; },
@@ -47,5 +53,6 @@
     queue(job) { const t = token; const run = chain.then(() => (t === token ? job() : null)).catch((e) => console.warn('director job failed', e)); chain = run; return run; },
     onChange(fn) { subs.add(fn); },
   };
+  if (mq && mq.addEventListener) mq.addEventListener('change', (e) => { reduced = e.matches; note(); });
   root.DIRECTOR = D;
 })(typeof window !== 'undefined' ? window : globalThis);

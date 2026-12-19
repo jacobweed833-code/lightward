@@ -19,7 +19,8 @@ CHECK_REST = """(() => {
   const layer = document.querySelector('#layer');
   const hidden = [...layer.querySelectorAll('[data-k]')].filter((n) => n.style.opacity === '0').length;
   const ghosts = document.querySelectorAll('.flyghost, .fxghost, .tileghost').length;
-  return { busy: LWAPP.busy, inSync: LWAPP.inSync, hidden, ghosts };
+  const fresh = LWAPP.busy ? [true] : LWAPP.freshDiff();
+  return { busy: LWAPP.busy, inSync: LWAPP.inSync, hidden, ghosts, fresh: fresh.every(Boolean), why: fresh.every(Boolean) ? '' : (window.__freshWhy || []).join(' | ').slice(0, 400) };
 })()"""
 REPLAY = """(() => {
   if (window.__undos) return { skipped: 'undo used' };
@@ -54,7 +55,7 @@ async def run(p, speed, state, seconds, undo=False, switch=False):
             st = await pg.evaluate(CHECK_REST)
             if not st['busy']:
                 rests += 1
-                if not st['inSync'] or st['hidden'] or st['ghosts']: bad.append(st)
+                if not st['inSync'] or st['hidden'] or st['ghosts'] or not st['fresh']: bad.append(st)
         await pg.wait_for_timeout(15); t += 60
         over = await pg.evaluate("!!(LWAPP.S && LWAPP.S.over)")
         if over: break
@@ -66,13 +67,13 @@ async def run(p, speed, state, seconds, undo=False, switch=False):
     final = await pg.evaluate(CHECK_REST); rep = await pg.evaluate(REPLAY)
     stats = await pg.evaluate("({ ...LWAPP.stats, applied: window.__applied.length })")
     await b.close()
-    ok = not bad and not errs and final['inSync'] and not final['hidden'] and not final['ghosts'] and (rep.get('ok') or rep.get('skipped'))
-    print(f"{speed:8s} undo={undo!s:5s} switch={switch!s:5s} | applied {stats['applied']:4d} · human accepted {stats['accepted']:3d} · refused {stats['refused']:5d} · rests checked {rests:4d} · replay {rep} · final {final} · drift {len(bad)} · errors {errs[:2]} => {'PASS' if ok else 'FAIL'}")
+    ok = not bad and not errs and final['inSync'] and final['fresh'] and not final['hidden'] and not final['ghosts'] and (rep.get('ok') or rep.get('skipped'))
+    print(f"{speed:8s} undo={undo!s:5s} switch={switch!s:5s} | applied {stats['applied']:4d} · human accepted {stats['accepted']:3d} · refused {stats['refused']:5d} · rests checked {rests:4d} · replay {rep} · final {final} · drift {len(bad)} {bad[:2]} · errors {errs[:2]} => {'PASS' if ok else 'FAIL'}")
     return ok
 async def main():
     st = sys.argv[2] if len(sys.argv) > 2 else '/home/claude/tools-scratch/state_scores.json'
     async with async_playwright() as p:
-        res = [await run(p, 'normal', st, 40), await run(p, 'fast', st, 40), await run(p, 'instant', st, 30),
+        res = [await run(p, 'instant', st, 30)] if 'QUICK' in __import__('os').environ else [await run(p, 'normal', st, 40), await run(p, 'fast', st, 40), await run(p, 'instant', st, 30),
                await run(p, 'normal', st, 40, switch=True), await run(p, 'fast', st, 30, undo=True, switch=True)]
     print('ALL PASS' if all(res) else 'SOME FAILED'); sys.exit(0 if all(res) else 1)
 asyncio.run(main())

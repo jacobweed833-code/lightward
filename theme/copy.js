@@ -109,6 +109,8 @@ C.cardNames = {
 
 // ---- interface strings (app.js) --------------------------------------------------------------
 C.ui = {
+  finTitle: 'Christmas Morning', finSub: 'The bigger pile counts half.', finSets: 'letter sets', finDeadline: 'unanswered Deadline letters', finHalf: 'halved',
+  finTrees: 'Christmas Trees', finTotal: 'Total', finSkip: 'Skip to the result', finWinner: 'Merriest crew member',
   handPass: 'Pass the board to', handYours: 'Your move', handTheirs: 'Their move', handNow: 'Now playing',
   animSpeed: 'Animation speed', animModes: { normal: 'Normal', fast: 'Fast', instant: 'Instant' },
   setupTitle: 'Who\u2019s on the Contingency?', begin: 'Begin', cont: 'Continue', newGame: 'New game', playOnline: 'Play online',

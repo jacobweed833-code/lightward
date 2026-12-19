@@ -59,9 +59,11 @@ async function step(prevP) {
   const myGen = gen, job = DIR.begin();
   save(); render();
   if (follow && S.pending && isMine(S.pending.p) && viewP !== S.pending.p) { viewP = S.pending.p; renderPlayers(); renderTray(); }
+  const fxBefore = fxSeen;
   await playFx();
   if (myGen !== gen || !DIR.owns(job) || !S) return;
-  render();   // settle: the screen now matches the engine exactly
+  if (fxSeen !== fxBefore) render();   // settle after effects touched the screen: it now matches the engine exactly
+  showDeltas(); lastAct = null;
   if (S.over) { DIR.end(job); showOver(); return; }
   const pd = S.pending; if (!pd) { DIR.end(job); return; }
   if (prevP !== undefined && prevP !== null && pd.p !== prevP) {
@@ -74,7 +76,7 @@ async function step(prevP) {
   if (!isHuman(pd.p) && drivesAI()) runAI();
 }
 // gen marks a timeline; a new game, undo or a remote rebuild starts a new one and cancels the old choreography
-function bump() { gen++; aiBusy = false; DIR.cancel(); clearPreview(); }
+function bump() { gen++; aiBusy = false; DIR.cancel(); clearPreview(); lastSnap = null; lastAct = null; fxDirty = true; }
 async function runAI() {
   if (aiBusy) return; aiBusy = true;
   const myGen = gen, job = DIR.begin();
@@ -87,6 +89,7 @@ async function runAI() {
   await previewPick(p, S.pending.opts[i], t0);   // show what they picked, then make the move
   if (myGen !== gen || !DIR.owns(job)) { aiBusy = false; return; }
   clearPreview();
+  lastAct = { p, target: S.pending.opts[i].target };
   LW.choose(S, i); if (NET) NET.record(i, -1);
   aiBusy = false;
   step(p);
@@ -97,7 +100,7 @@ function humanChoose(i) {
   // refuse while the screen is still catching up, and anything that is not a live option of the live decision
   if (!S || !S.pending || !isMine(S.pending.p) || DIR.busy || !(i >= 0 && i < S.pending.opts.length)) { STATS.refused++; return; }
   STATS.accepted++;
-  const p = S.pending.p;
+  const p = S.pending.p; lastAct = { p, target: S.pending.opts[i].target };
   if (NET) { LW.choose(S, i); NET.record(i, p); hlTarget = null; step(p); return; }
   hist.push(JSON.stringify(S)); if (hist.length > 400) hist.shift();
   LW.choose(S, i); hlTarget = null; step(p);
@@ -151,18 +154,99 @@ function showSetup() {
 }
 function alertMsg(t) { const n = $('#setup .note'); if (n) n.textContent = t; }
 
-function showOver() {
-  const m = $('#over'); m.innerHTML = ''; m.classList.add('on');
-  const d = el('div', 'dialog');
-  const win = S.winners.map((p) => pname(p)).join(' and ');
-  d.innerHTML = `<div class="dtitle">${logoSVG('logo-mark', 'dmark')}</div><h1>${esc(win)}</h1><h2>${esc(S.winners.length > 1 ? C.ui.share : C.ui.winOne)}</h2>`;
+// Christmas Morning: each crew member's Cheer and Belief piles count up, letter sets join Belief, the bigger pile
+// is stamped ½ and visibly halves (the lost half lifts away), Christmas Trees join Cheer, the piles add to a total,
+// and the winner is crowned. Then the full table. Skip jumps to the end; Instant shows the end at once.
+function finaleRows() {
+  return S.players.map((P, p) => {
+    const f = S.final[p]; const b0 = Math.max(0, P.tribute + f.sets - f.commissions);
+    const halveC = f.halved === 'favour';
+    const cH = halveC ? Math.floor(P.favour / 2) : P.favour, bH = halveC ? b0 : Math.floor(b0 / 2);
+    const ok = cH + f.lanterns === f.favour && bH === f.tribute;   // check against the engine's own result
+    return { p, P, f, c0: P.favour, t0: P.tribute, b0, cH, bH, halveC, ok };
+  });
+}
+function finaleTable(d) {
   const rows = S.players.map((P, p) => ({ P, p, f: S.final[p] })).sort((a, b) => b.f.total - a.f.total);
   let t = `<table><tr>${C.ui.overHead.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>`;
   for (const { p, f } of rows) t += `<tr><td style="color:${pcol(p)}">${esc(pname(p))}</td><td>+${f.sets}${f.commissions ? ` −${f.commissions}` : ''}</td><td>${f.halved === 'favour' ? 'Cheer' : 'Belief'}</td><td>+${f.lanterns}</td><td>${f.favour}</td><td>${f.tribute}</td><td><b>${f.total}</b></td></tr>`;
-  d.innerHTML += t + '</table>';
-  const b = el('button', 'go', esc(C.ui.newGame)); b.onclick = () => { m.classList.remove('on'); showSetup(); }; d.appendChild(b);
-  const c = el('button', 'go alt', esc(C.ui.lookTable)); c.onclick = () => m.classList.remove('on'); d.appendChild(c);
-  m.appendChild(d);
+  d.insertAdjacentHTML('beforeend', t + '</table>');
+}
+async function showOver() {
+  const m = $('#over'); m.innerHTML = ''; m.classList.add('on');
+  const d = el('div', 'dialog wide finale'); m.appendChild(d);
+  const rows = finaleRows(); const animate = !DIR.instant && rows.every((r) => r.ok);
+  const top = Math.max(1, ...rows.map((r) => Math.max(r.c0, r.b0, r.f.total)));
+  d.innerHTML = `<div class="dtitle">${logoSVG('logo-mark', 'dmark')}</div><h2 class="ftitle">${esc(C.ui.finTitle)}</h2><p class="fsub">${esc(C.ui.finSub)}</p><div class="fgrid"></div><div class="frest"></div>`;
+  const grid = d.querySelector('.fgrid');
+  const cards = rows.map((r) => {
+    const c = el('div', `fcard ${pcls(r.p)}`);
+    c.innerHTML = `<div class="crown">${ico('First_Player_token')}</div><div class="fhead">${piece('crew', r.P.key, 54)}<b>${esc(pname(r.p))}</b></div>
+      <div class="piles"><div class="pile c"><span class="bar"><i></i></span><b>0</b><small>${ico('Favour')} Cheer</small><em class="half">½</em></div>
+      <div class="pile t"><span class="bar"><i></i></span><b>0</b><small>${ico('Tribute')} Belief</small><em class="half">½</em></div></div>
+      <div class="notes"></div><div class="ftotal"><small>${esc(C.ui.finTotal)}</small><b>–</b></div>`;
+    grid.appendChild(c); return c;
+  });
+  let skip = !animate;
+  const sk = el('button', 'fskip', esc(C.ui.finSkip)); sk.onclick = () => { skip = true; }; if (animate) d.appendChild(sk);
+  const wait = (ms) => (skip ? Promise.resolve() : DIR.wait(ms * Math.max(DIR.f, .35)));
+  const setPile = (c, which, v) => { const pl = c.querySelector(`.pile.${which}`); pl.querySelector('b').textContent = v; pl.querySelector('.bar i').style.transform = `scaleY(${Math.min(1, v / top).toFixed(3)})`; };
+  const count = (c, which, from, to, ms) => new Promise((res) => {
+    if (skip || DIR.reduced || from === to) { setPile(c, which, to); return res(); }
+    const t0 = performance.now(), dur = ms * Math.max(DIR.f, .35) * 1.45;
+    const tick = () => { const t = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - t, 3); setPile(c, which, Math.round(from + (to - from) * e)); if (t < 1 && !skip) requestAnimationFrame(tick); else { setPile(c, which, to); res(); } };
+    requestAnimationFrame(tick);
+  });
+  const note = (c, html) => { const n = el('div', 'fnote', html); c.querySelector('.notes').appendChild(n); if (!skip && DIR.juice) n.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220 }); };
+  // 1. the piles as they stood on Christmas Eve
+  await Promise.all(rows.map((r, i) => Promise.all([count(cards[i], 'c', 0, r.c0, 650), count(cards[i], 't', 0, r.t0, 650)])));
+  await wait(420);
+  // 2. letter sets (and unanswered Deadline letters) go onto Belief
+  await Promise.all(rows.map((r, i) => { if (r.f.sets) note(cards[i], `+${r.f.sets} ${esc(C.ui.finSets)}`); if (r.f.commissions) note(cards[i], `−${r.f.commissions} ${esc(C.ui.finDeadline)}`); return count(cards[i], 't', r.t0, r.b0, 520); }));
+  await wait(460);
+  // 3. the bigger pile is stamped and halved; the lost half lifts away
+  await Promise.all(rows.map(async (r, i) => {
+    const c = cards[i], which = r.halveC ? 'c' : 't', pl = c.querySelector(`.pile.${which}`), from = r.halveC ? r.c0 : r.b0, to = r.halveC ? r.cH : r.bH;
+    pl.classList.add('big'); if (!skip && DIR.juice) { pl.querySelector('.half').animate([{ transform: 'translate(-50%,-80%) scale(1.8) rotate(-18deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.94) rotate(-12deg)', opacity: 1, offset: .7 }, { transform: 'translate(-50%,-50%) scale(1) rotate(-12deg)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' }); snd('place'); }
+    else pl.querySelector('.half').style.opacity = 1;
+    await wait(300);
+    if (!skip && DIR.juice && from - to > 0) {
+      const g = el('span', 'gone', `−${from - to}`); pl.appendChild(g);
+      g.animate([{ transform: 'translate(-50%,0)', opacity: 1 }, { transform: 'translate(-50%,-46px)', opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => g.remove();
+    }
+    note(c, `${which === 'c' ? 'Cheer' : 'Belief'} ${esc(C.ui.finHalf)}: ${from} → ${to}`);
+    await count(c, which, from, to, 600);
+  }));
+  await wait(420);
+  // 4. Christmas Trees join Cheer
+  await Promise.all(rows.map((r, i) => { if (!r.f.lanterns) return null; note(cards[i], `+${r.f.lanterns} ${esc(C.ui.finTrees)}`); return count(cards[i], 'c', r.cH, r.f.favour, 420); }));
+  await wait(380);
+  // 5. totals, then the crown
+  rows.forEach((r, i) => { setPile(cards[i], 'c', r.f.favour); setPile(cards[i], 't', r.f.tribute); });
+  await Promise.all(rows.map((r, i) => new Promise((res) => {
+    const b = cards[i].querySelector('.ftotal b');
+    if (skip || DIR.reduced) { b.textContent = r.f.total; return res(); }
+    const t0 = performance.now(), dur = 600 * Math.max(DIR.f, .35) * 1.45;
+    const tick = () => { const t = Math.min(1, (performance.now() - t0) / dur); b.textContent = Math.round(r.f.total * (1 - Math.pow(1 - t, 3))); if (t < 1 && !skip) requestAnimationFrame(tick); else { b.textContent = r.f.total; res(); } };
+    requestAnimationFrame(tick);
+  })));
+  await wait(420);
+  rows.forEach((r, i) => { if (!S.winners.includes(r.p)) cards[i].classList.add('dim'); });
+  for (const p of S.winners) {
+    const c = cards[rows.findIndex((r) => r.p === p)]; c.classList.add('win');
+    if (!skip && DIR.juice) {
+      c.querySelector('.crown').animate([{ transform: 'translate(-50%,-90px) rotate(-14deg)', opacity: 0 }, { transform: 'translate(-50%,0) rotate(4deg) scale(1.06,.94)', opacity: 1, offset: .75 }, { transform: 'translate(-50%,0) rotate(0) scale(1)', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+      setTimeout(() => sparks(c, c.offsetWidth / 2, 26, 40, { dist: 150, rise: 60, size: 9, dur: 1400, spread: 3.4 }), 280 * ANIM);
+      SFX.play('win');
+    }
+  }
+  sk.remove();
+  const rest = d.querySelector('.frest');
+  rest.innerHTML = `<h1>${esc(S.winners.map((p) => pname(p)).join(' and '))}</h1><h2>${esc(S.winners.length > 1 ? C.ui.share : C.ui.winOne)}</h2>`;
+  finaleTable(rest);
+  const nb = el('button', 'go', esc(C.ui.newGame)); nb.onclick = () => { m.classList.remove('on'); showSetup(); }; rest.appendChild(nb);
+  const lb = el('button', 'go alt', esc(C.ui.lookTable)); lb.onclick = () => m.classList.remove('on'); rest.appendChild(lb);
+  if (!skip && DIR.juice) rest.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320 });
 }
 
 // ------------------------------------------------------------------ board view: fit, zoom, pan (mouse, wheel, touch, pinch)
@@ -211,7 +295,7 @@ function fitBoard() {
   });
   const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { drag = null; w.classList.remove('drag'); } };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { applyTray(); fitBoard(); sizeTray(); }, 60); });
+  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { measureLayout(); applyTray(); fitBoard(); sizeTray(); }, 60); });
 })();
 
 // ------------------------------------------------------------------ hover zoom for cards, tiles and locations
@@ -231,8 +315,10 @@ const zTile = (id, cell, key) => () => F.tileHTML(id, cell, key);
 // ------------------------------------------------------------------ rendering
 let renderedSig = '';
 const sigOf = (st) => st ? `${st.log.length}|${st.fxSeq || 0}|${st.turnNo}|${st.phase}|${st.pending ? st.pending.p + ':' + st.pending.prompt + ':' + st.pending.opts.length : '-'}` : '';
+const RSTAT = { n: 0, ms: [] };
 function render() {
   if (!S) return;
+  const rt0 = performance.now(); RSTAT.n++;
   renderedSig = sigOf(S);
   if (window.MUSIC) MUSIC.setMood(S.over ? 'end' : ({ omen: 'weaver', yearEnd: 'weaver', consumption: 'consumption', draft: 'consumption', replenish: 'consumption' })[S.phase] || 'bonfire');
   document.body.classList.toggle('my-turn', !!myDecision());
@@ -240,6 +326,8 @@ function render() {
   renderStatus(); renderBoard(); renderPrompt(); renderOffer(); renderPlayers(); renderTray(); renderLog();
   $('#btnUndo').disabled = !hist.length && !NET;
   if (pendingFit) { pendingFit = false; requestAnimationFrame(fitBoard); }
+  fxDirty = false;
+  RSTAT.ms.push(performance.now() - rt0); if (RSTAT.ms.length > 400) RSTAT.ms.shift();
 }
 let pendingFit = true;
 // the tray tucks itself away when your move is on the main board, and opens when it is on your own board
@@ -760,36 +848,71 @@ function posOf(node, root) {
   if (node.style.left && node.style.top && node.parentNode === root) return { x: parseFloat(node.style.left), y: parseFloat(node.style.top) };
   return null;
 }
+// Weighted tabletop motion. A moved piece lifts a little (scale 1.05, rising off the table), travels, then
+// settles with one small squash (0.97) and no rebound; a new piece is set down from just above. Base lengths
+// are 170-280 ms, which the Normal speed (x1.45) puts at about 250-400 ms. Sleds follow the arch itself, not
+// a straight line, and leave a short sparkle trail when they pass a tailwind (a Starlight Boost).
+const TAILWIND_COLS = [8, 16, 22];
+function archGlide(n, b, p) {
+  const A = G.arch, deg = (x, y) => Math.atan2(A.cy - y, x - A.cx) * 180 / Math.PI;
+  const c0 = [b.x + 30, b.y + 30], c1 = [p.x + 30, p.y + 30];
+  const a0 = deg(...c0), a1 = deg(...c1), r0 = Math.hypot(c0[0] - A.cx, c0[1] - A.cy), r1 = Math.hypot(c1[0] - A.cx, c1[1] - A.cy);
+  const lo = A.a1 - A.cap - 6, hi = A.a0 + A.cap + 6, inR = (r) => r > A.ri - 90 && r < A.ro + 90;
+  if (!(a0 > lo && a0 < hi && a1 > lo && a1 < hi && inR(r0) && inR(r1)) || Math.abs(a0 - a1) < .5) return false;
+  const N = 18, frames = [], pts = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const a = (a0 + (a1 - a0) * e) * Math.PI / 180, r = r0 + (r1 - r0) * e;
+    const x = A.cx + r * Math.cos(a), y = A.cy - r * Math.sin(a); pts.push([x, y]);
+    frames.push({ translate: `${(x - c1[0]).toFixed(1)}px ${(y - c1[1]).toFixed(1)}px`, scale: i === 0 || i === N ? 1 : 1.06 });
+  }
+  const dur = Math.min(720, 260 + Math.abs(a1 - a0) * 9);
+  n.animate(frames, { duration: dur, easing: 'linear' });
+  // Starlight Boost: crossing a tailwind column sparkles along the path
+  const nC = L.breath.length, dA = (A.a0 - A.a1) / nC, colOf = (a) => Math.floor((A.a0 - a) / dA) + 1;
+  const ca = colOf(a0), cb = colOf(a1);
+  if (DIR.juice && TAILWIND_COLS.some((c) => c > Math.min(ca, cb) && c <= Math.max(ca, cb))) {
+    const layer = n.parentNode;
+    pts.forEach(([x, y], i) => { if (i % 2) return; setTimeout(() => sparks(layer, x, y, 4, { size: 15, dist: 46, rise: 34, dur: 900, spread: 3.2, cols: ['#FEE547', '#FBF6E8', '#F4CF4A', '#FFFFFF'] }), dur * ANIM * i / N); });
+    setTimeout(() => snd('chime'), dur * ANIM * .6);
+  }
+  return true;
+}
 function animateDiff(root, scope) {
   const nodes = root.querySelectorAll('[data-k]');
   const before = prevPos[scope] || {}; const now = {};
   const first = !diffReady[scope];
   const dr = G.trib.rect('Draw'); const deck = { x: dr.x + 6, y: dr.y + 6 };
+  const move = DIR.f > 0 && !DIR.reduced;
   nodes.forEach((n) => {
     const k = n.dataset.k; const p = posOf(n, root); const cnt = +(n.dataset.n || 1);
     now[k] = { x: p ? p.x : null, y: p ? p.y : null, n: cnt };
-    if (first) return;
+    if (first || !DIR.f) return;
     const b = before[k];
     if (b && p && b.x !== null && (Math.abs(b.x - p.x) > 1 || Math.abs(b.y - p.y) > 1)) {
+      if (!move) { n.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 160 }); if (n.dataset.snd) snd(n.dataset.snd); return; }
+      if (k.startsWith('kite-') && archGlide(n, b, p)) { snd('slide'); return; }
       const dx = b.x - p.x, dy = b.y - p.y; const dist = Math.hypot(dx, dy);
-      const dur = Math.min(900, 380 + dist * 0.5);
-      const a = n.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { duration: dur, easing: 'cubic-bezier(.3,.7,.3,1)' });
-      if (n.dataset.snd === 'place') { n.animate([{ scale: 1 }, { scale: 1.25, offset: .5 }, { scale: 1 }], { duration: dur }); a.onfinish = () => snd('place'); }
-      else if (n.dataset.snd) snd(n.dataset.snd);
+      const dur = Math.min(280, 170 + dist * 0.12), lift = Math.min(36, 8 + dist * 0.05);
+      const a = n.animate([{ translate: `${dx}px ${dy}px`, scale: 1 }, { translate: `${(dx * .45).toFixed(1)}px ${(dy * .45 - lift).toFixed(1)}px`, scale: 1.05, offset: .45 },
+        { translate: '0px 0px', scale: .97, offset: .86 }, { translate: '0px 0px', scale: 1 }], { duration: dur, easing: 'cubic-bezier(.3,.6,.3,1)' });
+      if (n.dataset.snd === 'place') a.onfinish = () => snd('place'); else if (n.dataset.snd) snd(n.dataset.snd);
     } else if (!b) {
       if (flyClaims(k)) { n.style.opacity = 0; return; }
+      if (!move) { n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; }
       if (n.dataset.from === 'deck' && deck && p) {
-        n.animate([{ translate: `${deck.x - p.x}px ${deck.y - p.y}px`, rotate: '-8deg' }, { translate: '0px 0px', rotate: '0deg' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.3,1)' }); snd('card');
+        n.animate([{ translate: `${deck.x - p.x}px ${deck.y - p.y}px`, rotate: '-6deg', scale: 1.04 }, { translate: '0px 0px', rotate: '0deg', scale: .98, offset: .85 }, { translate: '0px 0px', scale: 1 }], { duration: 300, easing: 'cubic-bezier(.25,.7,.3,1)' }); snd('card');
       } else if (n.dataset.deal) {
-        n.animate([{ translate: '0 -90px', rotate: '-12deg', opacity: 0 }, { translate: '0 0', rotate: '0deg', opacity: 1 }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1.2)' }); snd('card');
+        n.animate([{ translate: '0 -60px', rotate: '-7deg', opacity: 0 }, { translate: '0 0', rotate: '0deg', opacity: 1, scale: .98, offset: .85 }, { scale: 1 }], { duration: 280, easing: 'cubic-bezier(.25,.7,.3,1)' }); snd('card');
       } else if (n.dataset.flip) {
-        n.animate([{ rotate: 'y 90deg', opacity: .3 }, { rotate: 'y 0deg', opacity: 1 }], { duration: 420, easing: 'ease-out' }); snd('tile');
+        n.animate([{ rotate: 'y 90deg', opacity: .3 }, { rotate: 'y 0deg', opacity: 1 }], { duration: 240, easing: 'ease-out' }); snd('tile');
       } else {
-        n.animate([{ translate: '0 -70px', scale: 1.5, opacity: 0 }, { translate: '0 4px', scale: 1, opacity: 1, offset: .75 }, { translate: '0 0', scale: 1 }], { duration: 460, easing: 'ease-in' });
-        setTimeout(() => snd(n.dataset.snd || 'place'), 340 * ANIM);
+        n.animate([{ translate: '0 -34px', scale: 1.06, opacity: 0 }, { translate: '0 0', scale: .96, opacity: 1, offset: .72 }, { translate: '0 0', scale: 1 }], { duration: 240, easing: 'cubic-bezier(.4,0,.6,1)' });
+        setTimeout(() => snd(n.dataset.snd || 'place'), 175 * ANIM);
       }
     } else if (cnt > b.n) {
-      n.animate([{ scale: 1 }, { scale: 1.45 }, { scale: 1 }], { duration: 380, easing: 'ease-out' }); setTimeout(() => snd('place'), 150 * ANIM);
+      if (move) n.animate([{ scale: 1 }, { scale: 1.16, offset: .4 }, { scale: .98, offset: .8 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+      setTimeout(() => snd('place'), 90 * ANIM);
     }
   });
   prevPos[scope] = now; diffReady[scope] = true;
@@ -828,6 +951,21 @@ function floatText(parent, x, y, html, cls) {
 }
 function flyClaims(k) { return S && S.fx && S.fx.some((f) => f.id > fxSeen && f.k === 'fly' && k === `fl-${f.row}-${f.j}`); }
 const elfImg = (key) => `assets/crew/elf_${key}_sticker.webp`;
+// a present slides cleanly off the Chimney Grid (the way the grid shifts), then drops into its Re-Gift Bin on the board
+function slideToBin(a, bin, html, dir, k) {
+  const g = el('div', 'flytile', html); Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' }); document.body.appendChild(g);
+  const ox = dir === 'right' ? a.width * .55 : 0, oy = dir === 'right' ? 0 : a.height * .55;
+  const frames = [{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${ox}px,${oy}px) scale(1)`, opacity: 1, offset: .28 }];
+  if (bin && DIR.juice) {
+    const b = bin.getBoundingClientRect(), s = Math.max(.25, (b.width * .62) / a.width);
+    const tx = b.left + b.width / 2 - (a.left + a.width / 2), ty = b.top + b.height * .55 - (a.top + a.height / 2);
+    frames.push({ transform: `translate(${tx * .55 + ox}px,${ty * .55 + oy - 60}px) scale(${(1 + s) / 2}) rotate(-6deg)`, opacity: 1, offset: .66 }, { transform: `translate(${tx}px,${ty}px) scale(${s})`, opacity: .9, offset: .94 }, { transform: `translate(${tx}px,${ty + 6}px) scale(${s * .96})`, opacity: 0 });
+  } else frames.push({ transform: `translate(${ox * 1.6}px,${oy * 1.6}px) scale(.9)`, opacity: 0 });
+  return new Promise((res) => {
+    const an = g.animate(frames, { duration: bin && DIR.juice ? 900 : 420, delay: k * 90 * ANIM, easing: 'cubic-bezier(.45,0,.35,1)', fill: 'both' });
+    an.onfinish = () => { g.remove(); if (bin && DIR.juice) { bin.animate([{ scale: 1 }, { scale: 1.05, offset: .35 }, { scale: 1 }], { duration: 200 }); snd('tile'); } res(); };
+  });
+}
 // an Elf hops across the screen from one element to another
 function flyGhost(src, dst, img, opts) {
   opts = opts || {};
@@ -836,13 +974,15 @@ function flyGhost(src, dst, img, opts) {
   const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = b.left + b.width / 2, y1 = b.top + b.height / 2;
   const g = el('img', 'flyghost'); g.src = img; Object.assign(g.style, { left: '0px', top: '0px', width: sz0 + 'px' }); document.body.appendChild(g);
   const lift = opts.lift || Math.max(120, Math.abs(x1 - x0) * 0.35);
-  const frames = []; const N = 24;
+  const frames = []; const N = opts.hop ? 48 : 24;
   for (let i = 0; i <= N; i++) {
     const t = i / N, e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
     const cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - lift;
     const x = (1 - e) * (1 - e) * x0 + 2 * (1 - e) * e * cx + e * e * x1, y = (1 - e) * (1 - e) * y0 + 2 * (1 - e) * e * cy + e * e * y1;
     const s = (sz0 + (sz1 - sz0) * e) / sz0;
-    frames.push({ transform: `translate(${x - sz0 / 2}px, ${y - sz0 / 2}px) scale(${s}) rotate(${Math.sin(t * 9) * 12}deg)`, filter: opts.glow ? `drop-shadow(0 0 ${6 + 8 * t}px #FEE547)` : 'drop-shadow(2px 6px 5px rgba(52,38,20,.45))' });
+    let hy = 0, sq = 1;
+    if (opts.hop) { const h = Math.abs(Math.sin(Math.PI * (opts.hops || 3) * t)); hy = h * opts.hop * (1 - t * .5); sq = 1 - .14 * Math.max(0, 1 - h * 5); }
+    frames.push({ transform: `translate(${x - sz0 / 2}px, ${y - hy - sz0 / 2}px) scale(${(s / Math.sqrt(sq)).toFixed(3)}, ${(s * sq).toFixed(3)}) rotate(${opts.hop ? (Math.sin(t * Math.PI * (opts.hops || 3) * 2) * 6).toFixed(1) : (Math.sin(t * 9) * 12).toFixed(1)}deg)`, filter: opts.glow ? `drop-shadow(0 0 ${6 + 8 * t}px #FEE547)` : 'drop-shadow(2px 6px 5px rgba(52,38,20,.45))' });
   }
   const dur = opts.dur || 1300;
   return new Promise((res) => { const an = g.animate(frames, { duration: dur, easing: 'linear' }); an.onfinish = () => { g.remove(); res(); }; });
@@ -876,8 +1016,8 @@ const BONFIRE_FX = {
     const pb = showBoardOf(f.p); const b = cellBox(pb, f.g);
     if (!dst) { await sleep(200); return; }
     dst.style.opacity = 0;
-    if (b) { SFX.play('flutter'); await flyGhost(b.c, dst, elfImg(P.key), { dur: 1500, glow: true, size0: b.w * .4, lift: 160 }); }
-    dst.style.opacity = 1; dst.animate([{ scale: 1.6, filter: 'brightness(1.6) drop-shadow(0 0 14px #FEE547)' }, { scale: 1, filter: 'brightness(1)' }], { duration: 600, easing: 'ease-out' });
+    if (b) { SFX.play('flutter'); await flyGhost(b.c, dst, elfImg(P.key), DIR.juice ? { dur: 1250, size0: b.w * .4, lift: 120, hop: 46, hops: 3 } : { dur: 600, size0: b.w * .4, lift: 60 }); }
+    dst.style.opacity = 1; dst.animate([{ scale: '1.08 .9', filter: 'brightness(1.35) drop-shadow(0 0 12px #FEE547)' }, { scale: '.97 1.04', offset: .45 }, { scale: 1, filter: 'brightness(1)' }], { duration: 260, easing: 'ease-out' });
     SFX.play('chime');
     await sleep(450);
   },
@@ -886,7 +1026,9 @@ const BONFIRE_FX = {
     const pb = showBoardOf(f.p); const b = cellBox(pb, f.g);
     if (b) {
       const tok = b.c.querySelector('.on-bow');
-      if (tok) tok.animate([{ transform: 'translate(-50%,-150%) scale(1.8) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1.15)', offset: .8 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 520, easing: 'cubic-bezier(.5,1.8,.4,.8)' });
+      // the bow snaps on: a short drop with a little anticipation, one crisp squash, no rebound
+      if (tok) tok.animate([{ transform: 'translate(-50%,-50%) translateY(-34%) scale(1.18) rotate(-7deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) translateY(-40%) scale(1.22) rotate(-9deg)', opacity: 1, offset: .25 },
+        { transform: 'translate(-50%,-50%) scale(.92, 1.06)', offset: .7 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 300, easing: 'cubic-bezier(.5,0,.3,1)' });
       setTimeout(() => { glow(pb, b.x + b.w / 2, b.y + b.h / 2, b.w * 1.6, 'rgba(255,250,220,.95)', 900); sparks(pb, b.x + b.w / 2, b.y + b.h * 0.3, 18, { dist: 50, rise: 40 }); }, 300);
     }
     await sleep(pb ? 750 : 350);
@@ -900,7 +1042,6 @@ const BONFIRE_FX = {
       ghost.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: 'translate(-50%,-80%) scale(1.4) rotate(-8deg)', opacity: 1, offset: .35 }, { transform: 'translate(-50%,-220%) scale(.5) rotate(10deg)', opacity: 0 }], { duration: 1100, easing: 'ease-in' }).onfinish = () => ghost.remove();
       glow(pb, cx, cy, b.w * 2.4, 'rgba(255,250,210,1)', 1300);
       setTimeout(() => sparks(pb, cx, cy, 34, { dist: 110, rise: 70, size: 7, dur: 1200 }), 250);
-      setTimeout(() => floatText(pb, cx, b.y, `+${f.v} ${ico('Favour')}`, 'fav'), 350);
     }
     await sleep(pb ? 1150 : 600);
   },
@@ -919,20 +1060,17 @@ const BONFIRE_FX = {
   },
   async consume(f) {
     SFX.play('consume'); MUSIC.duck(1800);
-    const pb = showBoardOf(f.p);
+    const pb = showBoardOf(f.p); const jobs = []; let k = 0;
     if (pb) {
       for (let g = 0; g < 9; g++) {
         const r = Math.floor(g / 3), c = g % 3; const gone = f.dir === 'right' ? c === 2 : r === 2;
         if (!gone || !f.old[g] || !f.old[g].tile) continue;
         const b = cellBox(pb, g); if (!b) continue;
-        const gh = el('div', 'fxghost tileghost', F.tileHTML(f.old[g].tile)); Object.assign(gh.style, { left: (b.x + b.w / 2) + 'px', top: (b.y + b.h / 2) + 'px', width: b.w + 'px', height: b.h + 'px' }); pb.appendChild(gh);
-        const dx = f.dir === 'right' ? 60 : 0, dy = f.dir === 'right' ? 0 : 60;
-        gh.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx / 2}px), calc(-50% + ${dy / 2}px)) scale(.9)`, opacity: 1, offset: .4 },
-          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(.4)`, opacity: 0 }], { duration: 1300, easing: 'ease-in' }).onfinish = () => gh.remove();
-        setTimeout(() => sparks(pb, b.x + b.w / 2 + dx / 2, b.y + b.h / 2 + dy / 2, 14, { dist: 50, rise: 40, cols: ['#FBF6E8', '#B9AE98', '#D9363A', '#6E6658'] }), 400);
+        const id = f.old[g].tile, bin = $(`#static .bin.r-${binOf(id)}`);
+        jobs.push(slideToBin(b.c.getBoundingClientRect(), bin, F.tileHTML(id), f.dir, k++));
       }
     }
-    await sleep(pb ? 1100 : 500);
+    if (jobs.length) await Promise.all(jobs); else await sleep(pb ? 500 : 300);
   },
 };
 
@@ -956,7 +1094,7 @@ async function previewPick(p, o, t0) {
   let say = $('#aisay'); if (!say) { say = el('div'); say.id = 'aisay'; $('#app').appendChild(say); }
   const txt = T(o.label); say.className = pcls(p);
   say.innerHTML = `<span class="por">${piece('crew', S.players[p].key, 34)}</span><b>${esc(pname(p))}</b><span>${esc(txt.length > 90 ? txt.slice(0, 88) + '…' : txt)}</span>`;
-  void say.offsetWidth; say.classList.add('on');
+  requestAnimationFrame(() => say.classList.add('on'));
   const spent = performance.now() - (t0 || performance.now());
   await DIR.wait(Math.max(DIR.ms('think') - spent, ringed ? DIR.ms('beat') : 0));
 }
@@ -975,6 +1113,54 @@ async function handoff(p, prevP) {
   if (mine) SFX.play('chime');
   markActing(p);
   await DIR.wait(dur * 0.55);   // play resumes while the ribbon lifts away
+}
+
+// ------------------------------------------------------------------ consequences: score deltas and the C9 filament
+// After each move settles, what changed is shown where it happened: '+4 Cheer' rises from the location, space or
+// card that was chosen (or from a player's chip for anyone else it touched), and the bulbs between the old and new
+// score warm up in turn, the new one holding a filament glow. Pure overlay: fixed-position, transform and opacity
+// only, so nothing on the page moves or reflows.
+let lastSnap = null, lastAct = null;
+const snapOf = () => S.players.map((P) => ({ c: P.favour, b: P.tribute, k: P.res.glims, m: P.res.wax }));
+function stagePoint(x, y) { const r = $('#stage').getBoundingClientRect(); return [r.left + x * view.s, r.top + y * view.s]; }
+function actSource(p) {
+  const a = lastAct;
+  if (a && a.p === p && a.target) {
+    const t = a.target, k = t.k === 'space' ? 'g' + t.g : t.k === 'vslot' ? 'v' + t.s : t.k === 'nest' ? 'nest' : t.k === 'hand' ? 'h' + t.id : null;
+    const tr = k && $(`#tray [data-hk="${k}"]`);
+    if (tr && !$('#tray').classList.contains('peek')) { const b = tr.getBoundingClientRect(); if (b.width) return [b.left + b.width / 2, b.top + b.height * .35]; }
+    const r = boardRect(t); if (r) { const [x, y] = stagePoint(r[0] + r[2] / 2, r[1] + r[3] * .3); if (x > 0 && y > 0 && x < innerWidth && y < innerHeight) return [x, y]; }
+  }
+  const chip = $(`#rail .chip[data-p="${p}"]`); if (chip) { const b = chip.getBoundingClientRect(); return [b.right - 24, b.top + b.height / 2]; }
+  return null;
+}
+const DELTA = [['c', 'Favour', 'Cheer'], ['b', 'Tribute', 'Belief'], ['k', 'Glims', 'Cookies'], ['m', 'Wax', 'Milk']];
+function showDeltas() {
+  const now = snapOf(); const was = lastSnap; lastSnap = now;
+  if (!was || was.length !== now.length || DIR.instant) return;
+  now.forEach((v, p) => {
+    const lines = DELTA.map(([key, icon, word]) => [v[key] - was[p][key], icon, word]).filter(([d]) => d);
+    if (!lines.length) return;
+    if (v.c !== was[p].c) bulbSweep(was[p].c, v.c, p);
+    if (v.b !== was[p].b) bulbSweep(was[p].b, v.b, p);
+    const at = actSource(p); if (!at) return;
+    const box = el('div', `delta ${pcls(p)}`, lines.map(([d, icon, word]) => `<span class="${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)} ${ico(icon)} ${word}</span>`).join(''));
+    Object.assign(box.style, { left: at[0] + 'px', top: at[1] + 'px' }); document.body.appendChild(box);
+    const kf = DIR.reduced ? [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .75 }, { opacity: 0 }]
+      : [{ transform: 'translate(-50%,-40%) scale(.92)', opacity: 0 }, { transform: 'translate(-50%,-70%) scale(1)', opacity: 1, offset: .14 }, { transform: 'translate(-50%,-120%)', opacity: 1, offset: .72 }, { transform: 'translate(-50%,-170%)', opacity: 0 }];
+    box.animate(kf, { duration: 1150, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => box.remove();
+  });
+}
+// the C9 string: bulbs from the old score to the new one brighten in turn, and the new one holds a warm filament glow
+function bulbSweep(from, to, p) {
+  const gs = document.querySelectorAll('#static .string .bulbs g'); const n = gs.length; if (!n || from === to) return;
+  const at = (v) => gs[((v % n) + n) % n];
+  const base = 'brightness(1) drop-shadow(0 0 7px var(--bulb-c))', hot = 'brightness(1.9) saturate(1.2) drop-shadow(0 0 16px #FFD27A) drop-shadow(0 0 5px #FFF3C4)';
+  if (DIR.juice) {
+    const steps = Math.min(Math.abs(to - from), 24), up = to > from;
+    for (let k = 1; k < steps; k++) at(up ? to - steps + k : from - k).animate([{ filter: base }, { filter: hot, offset: .3 }, { filter: base }], { duration: 420, delay: (k - 1) * 38 * ANIM, easing: 'ease-out' });
+    at(to).animate([{ filter: base }, { filter: hot, offset: .2 }, { filter: hot, offset: .7 }, { filter: base }], { duration: 1500, delay: Math.max(0, steps - 1) * 38 * ANIM, easing: 'ease-in-out' });
+  } else at(to).animate([{ filter: base }, { filter: hot, offset: .3 }, { filter: base }], { duration: 900 });
 }
 
 // ------------------------------------------------------------------ dice (the Claw Machine)
@@ -1001,7 +1187,7 @@ async function playFx() {
   if (!S || !S.fx) return;
   const list = S.fx.filter((f) => f.id > fxSeen).sort((a, b) => a.id - b.id);
   if (!list.length) return;
-  skipFx = false; const tok = DIR.token;
+  skipFx = false; const tok = DIR.token; fxDirty = true;
   for (const f of list) {
     if (tok !== DIR.token) return;   // cancelled: the newer timeline replays from its own state
     fxSeen = f.id;
@@ -1033,7 +1219,12 @@ async function playFx() {
 }
 
 // ------------------------------------------------------------------ crew rail: one compact chip per player
+// rebuild-skipping: the rail and the tray are rebuilt only when what they show has changed. Any effect that may
+// have touched them (playFx) marks them dirty, so a cut-short effect can never leave a stale piece behind.
+let railKey = '', trayKey = '', fxDirty = true;
 function renderPlayers() {
+  const rk = JSON.stringify([S.players.map((P) => [P.favour, P.tribute, P.res, P.hand.length, P.done.length, P.lanterns, P.gw, P.omenTok, P.name, P.ai]), viewP, S.pending && S.pending.p, S.first, S.over, NET ? 1 : 0]);
+  if (rk === railKey && !fxDirty) return; railKey = rk;
   const box = $('#rail'); box.innerHTML = '';
   const proj = S.players.map((P, p) => LW.finalScore(S, p));
   const best = Math.max(...proj.map((f) => f.total));
@@ -1089,13 +1280,17 @@ function applyTray() {
   $('#app').style.setProperty('--tray-cur', trayState === 'peek' ? 'var(--peek)' : trayTarget() + 'px');
   $('#decide').classList.toggle('under', mobile() && trayState !== 'peek');
 }
-function trayTarget() { const ih = $('#app').clientHeight, hud = $('#hud').offsetHeight; return trayState === 'large' ? Math.min(ih * 0.74, ih - hud - 12) : mobile() ? ih * 0.56 : Math.max(230, Math.min(ih * 0.38, 380)); }
+// sizes read during a render come from this cache (refreshed on resize), never from the DOM mid-render: a read
+// after the board and tray have just been rebuilt forces a full synchronous layout, which is what dropped frames
+const LAYOUT = { hud: 52 };
+function measureLayout() { const h = $('#hud'); if (h) LAYOUT.hud = h.offsetHeight || LAYOUT.hud; }
+function trayTarget() { const ih = innerHeight, hud = LAYOUT.hud; return trayState === 'large' ? Math.min(ih * 0.74, ih - hud - 12) : mobile() ? ih * 0.56 : Math.max(230, Math.min(ih * 0.38, 380)); }
 // the board is 2:1; size it so board + chairs + Mailbag fit the tray's width and height
 function sizeTray() {
   const t = $('#tray'); if (!t) return;
   const body = $('#traybody'); if (!body) return;
   // size from the tray's target height (CSS animates the height, so measuring mid-transition would be wrong)
-  const H = trayTarget() - 44 - 26, W = body.clientWidth || innerWidth;
+  const H = trayTarget() - 44 - 26, W = trayState === 'peek' ? innerWidth : innerWidth - 24;
   const handW = $('#hand') && $('#hand').children.length ? Math.min(W * 0.32, Math.max(220, H * 1.2)) : 0;
   let bh = mobile() ? Math.min(H * 0.62, (W - 24) / 2) : Math.max(120, Math.min(H, (W - handW - 24) / (2 + 0.3)));
   t.style.setProperty('--pbh', bh + 'px');
@@ -1113,6 +1308,8 @@ function renderTray() {
   const tray = $('#tray'); if (!S) return;
   applyTray();
   const p = Math.min(viewP, S.players.length - 1); const P = S.players[p]; const cc = C.chars[P.key];
+  const tk = JSON.stringify([p, P, trayState, S.over, S.pending && S.pending.p, S.phase, myDecision() ? [S.pending.p, S.pending.prompt, S.pending.opts.map((o) => o.target || null)] : null, S.players.every((Q) => Q.ai), S.omens, NET ? 1 : 0]);
+  if (tk === trayKey && !fxDirty) return; trayKey = tk;
   const B = makeBinder(p);
   tray.className = tray.className.replace(/\bplayer-\w+/g, '').trim() + ' ' + pcls(p);
   tray.classList.toggle('has-hotp', B.any);
@@ -1204,7 +1401,7 @@ function renderLog() {
   const box = $('#log'); const lg = S.log.slice(-300);
   const key = S.log.length + '|' + (lg.length ? lg[lg.length - 1].text : '') + '|' + S.players.length;
   if (key === logKey) return; logKey = key;
-  const atBottom = !box.dataset.manual || box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+  const atBottom = !box.dataset.manual;   // tracked by the scroll listener, so no layout read here
   box.innerHTML = '';
   for (const l of lg) {
     const raw = T(l.text);
@@ -1222,7 +1419,7 @@ function renderLog() {
     if (ref && ref.rect) d.dataset.ref = ref.rect.slice(0, 4).join(',');
     box.appendChild(d);
   }
-  if (atBottom) box.scrollTop = box.scrollHeight;
+  if (atBottom) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 { const box = $('#log'); let spot = null;
   const off = () => { if (spot) { spot.remove(); spot = null; } };
@@ -1455,7 +1652,7 @@ $('#btnUndo').onclick = undo;
 // Animation Speed: Normal / Fast / Instant. Changing it mid-move only changes how long the remaining beats take.
 { const pips = document.querySelectorAll('.speedctl .pip'); const sync = () => pips.forEach((b) => { const on = b.dataset.v === DIR.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   pips.forEach((b) => { b.onclick = () => { DIR.setMode(b.dataset.v); sync(); }; }); sync(); document.body.classList.toggle('anim-instant', DIR.instant); }
-$('#log').addEventListener('wheel', () => { const b = $('#log'); b.dataset.manual = (b.scrollTop + b.clientHeight < b.scrollHeight - 40) ? '1' : ''; });
+$('#log').addEventListener('scroll', () => { const b = $('#log'); b.dataset.manual = (b.scrollTop + b.clientHeight < b.scrollHeight - 40) ? '1' : ''; }, { passive: true });
 $('#btnNew').onclick = () => { drawer('#settings', false); bump(); showSetup(); };
 $('#btnZoomFit').onclick = () => smoothFit();
 { const b = $('#btnSound'), v = $('#vol'), fo = $('#follow');
@@ -1468,10 +1665,12 @@ $('#btnZoomFit').onclick = () => smoothFit();
 document.querySelectorAll('[data-ico]').forEach((n) => { n.insertAdjacentHTML('afterbegin', ico(n.dataset.ico, { line: true, mono: true })); });
 document.title = C.brand.name;
 setTimeout(() => {
-  applyTray(); fitBoard();
+  measureLayout(); applyTray(); fitBoard();
   let onlineId = null; try { onlineId = localStorage.getItem(NET_KEY); } catch (e) {}
   if (onlineId) { netResume(onlineId); return; }
   if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); titleBoot = true; render(); fitBoard(); showTitle({ resume: true }); } else showTitle();
 }, 50);
-window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, director: DIR, get inSync() { return renderedSig === sigOf(S); } };
+window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, showOver,
+  // test hook: does a forced full rebuild change the rail or the tray? (proves the rebuild-skipping never goes stale)
+  freshDiff() { const grab = () => ['#rail', '#trayhead', '#pbwrap', '#hand'].map((q) => { const n = $(q); return n ? n.innerHTML.replace(/ style="[^"]*animation[^"]*"/g, '').replace(/ (hl|aipick|acting)(?=[" ])/g, '') : ''; }); const a = grab(); fxDirty = true; render(); const b = grab(); const r = a.map((x, i) => x === b[i]); window.__freshWhy = r.map((ok, i) => { if (ok) return ''; let k = 0; while (a[i][k] === b[i][k]) k++; return ['rail','head','pb','hand'][i] + ': …' + a[i].slice(Math.max(0, k - 80), k + 60) + ' ⟂ ' + b[i].slice(Math.max(0, k - 20), k + 60); }).filter(Boolean); return r; }, parts: { renderBoard, renderTray, renderPlayers, renderPrompt, renderLog, renderStatus }, director: DIR, get inSync() { return renderedSig === sigOf(S); } };
 })();
