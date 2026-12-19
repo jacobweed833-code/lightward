@@ -5,8 +5,8 @@
    goes through tx() (theme/tx.js) after app.js has finished reading the raw engine string. */
 (function () {
 'use strict';
-const L = DATA.layout; const BY = 230; const PX = 100;
-const STAGE_W = 3600, STAGE_H = 2630;
+const L = DATA.layout; const BY = 400; const PX = 100;   // BY: room above the board for the Advent calendar and the top of the Cheer Meter
+const STAGE_W = 3600, STAGE_H = BY + 2400;
 const $ = (s) => document.querySelector(s);
 const ANIM = 1.45; // all animations run at this multiple of their base length (Director/--t-scale replaces this in build phase 4)
 { const orig = Element.prototype.animate; Element.prototype.animate = function (kf, o) { if (typeof o === 'number') o *= ANIM; else if (o && o.duration) o = Object.assign({}, o, { duration: o.duration * ANIM }); return orig.call(this, kf, o); }; }
@@ -166,14 +166,16 @@ function freeRect() {
     if (rail) r.l = rail.right + 10;
     if (dec && !$('#decide').classList.contains('empty')) r.r = dec.left - 10;
   }
-  if (tray) r.b = Math.min(r.b, H - (tray.classList.contains('peek') ? tray.offsetHeight : (parseFloat(getComputedStyle(tray).getPropertyValue('--peek')) || 64)) - 6);
+  // the board always fits above the tray's tucked height (not its live height, which animates)
+  if (tray) r.b = Math.min(r.b, H - (parseFloat(getComputedStyle(tray).getPropertyValue('--peek')) || 56) - 6);
   if (r.r - r.l < 200) { r.l = 8; r.r = W - 8; }
   if (r.b - r.t < 160) { r.t = 52; r.b = H - 8; }
   return r;
 }
 function fitBoard() {
   const r = freeRect(); const w = r.r - r.l, h = r.b - r.t;
-  view.s = Math.min(w / STAGE_W, h / STAGE_H); view.x = r.l + (w - STAGE_W * view.s) / 2; view.y = r.t + (h - STAGE_H * view.s) / 2; applyView();
+  const B = G.bounds, bw = B.x1 - B.x0, bh = B.y1 - B.y0;
+  view.s = Math.min(w / bw, h / bh); view.x = r.l + (w - bw * view.s) / 2 - B.x0 * view.s; view.y = r.t + (h - bh * view.s) / 2 - B.y0 * view.s; applyView();
 }
 (function initPanZoom() {
   const w = $('#boardwrap'); const ptrs = new Map(); let drag = null, pinch = null;
@@ -239,101 +241,143 @@ function renderStatus() {
 }
 const bx = (x) => x * PX, byy = (y) => y * PX + BY;
 
-// ---- the static board: textless art plus every printed track, built once per game ----
+// ---- board geometry. The engine never reads these positions, so the board can be laid out for the theme. ----
+const G = (() => {
+  const top = BY, W = 3600, Hb = 2400;
+  // Cheer Meter: a gauge centred on the board's top edge, half of it standing above the board
+  const meter = { cx: 1800, cy: top, R: 232, FR: 302 };
+  // Sleigh Route: one straight band of 23 columns; 4-space columns and 3-space columns both fill the full band height
+  const route = { x0: 800, y0: top + 630, colW: 108.3, H: 340 };
+  route.cell = (ci, ri) => { const n = L.breath[ci].length; const h = route.H / n; return { x: route.x0 + ci * route.colW, y: route.y0 + ri * h, w: route.colW, h }; };
+  route.start = { x: 640, y: route.y0, w: route.x0 - 640, h: route.H };
+  route.finish = { x: route.x0 + L.breath.length * route.colW, y: route.y0, w: 230, h: route.H };
+  route.finishPos = (k) => [route.finish.x + 60, route.y0 + (k + 0.5) * route.H / 3];
+  // Elves on the Shelf: three shelves on the left, 9 on top, 7 in the middle, 4 at the bottom
+  const shelf = { x0: 60, y0: top + 430, gap: 300, label: 96, sp: 78, size: 74 };
+  shelf.rowY = (row) => shelf.y0 + [9, 7, 4].indexOf(row) * shelf.gap;
+  shelf.spot = (row, j) => ({ x: shelf.x0 + shelf.label + j * shelf.sp, y: shelf.rowY(row), w: shelf.size, h: shelf.size });
+  // Advent calendar above the board, left of the gauge
+  const adv = { x0: 40, y: 40, w: 206, h: 133, gap: 16 };
+  adv.x = (k) => adv.x0 + k * (adv.w + adv.gap);   // k = 0 is Dec 19 (no window), 1..5 are the windows
+  // C9 score string: a rounded rectangle just inside the board edge, bulging up round the top of the gauge
+  const inset = 44, rc = 70, rb = meter.FR + 44;
+  const pts = []; const seg = (x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
+  const arcP = (cx, cy, r, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * r / 2); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+  const l = inset, r = W - inset, t = top + inset, b = top + Hb - inset, sx = bx(L.score[0][0]);
+  const dx = Math.sqrt(rb * rb - inset * inset), ga = Math.atan2(inset, -dx), gb = Math.atan2(inset, dx);
+  seg(sx, b, l + rc, b); arcP(l + rc, b - rc, rc, Math.PI / 2, Math.PI); seg(l, b - rc, l, t + rc); arcP(l + rc, t + rc, rc, Math.PI, Math.PI * 1.5);
+  seg(l + rc, t, meter.cx - dx, t); arcP(meter.cx, meter.cy, rb, ga, gb + 2 * Math.PI); seg(meter.cx + dx, t, r - rc, t);
+  arcP(r - rc, t + rc, rc, -Math.PI / 2, 0); seg(r, t + rc, r, b - rc); arcP(r - rc, b - rc, rc, 0, Math.PI / 2); seg(r - rc, b, sx, b);
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const total = cum[cum.length - 1] + Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]);
+  const N = L.score.length; const score = []; let j = 0;
+  for (let i = 0; i < N; i++) {
+    const d = total * i / N; while (j < pts.length - 1 && cum[j + 1] < d) j++;
+    const p = pts[j], q = pts[(j + 6) % pts.length], o = pts[(j - 6 + pts.length) % pts.length];
+    const tx = q[0] - o[0], ty = q[1] - o[1], tl = Math.hypot(tx, ty) || 1;
+    score.push({ x: p[0], y: p[1], nx: ty / tl, ny: -tx / tl });   // outward normal for a clockwise loop
+  }
+  return { meter, route, shelf, adv, score, bounds: { x0: -90, y0: -30, x1: W + 90, y1: top + Hb + 90 } };
+})();
+// the gauge's 12 stops: from the left, round the bottom, to the right (SVG angles, y down)
+G.meter.ang = LW.MULT_LABEL.map((_, i, a) => Math.PI * 0.96 - i * (Math.PI * 0.92) / (a.length - 1));
+
+// ---- the static board: sky, tracks and printed panels, built once per game ----
 let staticKey = '';
 function center(pts) { const n = pts.length; return [pts.reduce((a, p) => a + p[0], 0) / n, pts.reduce((a, p) => a + p[1], 0) / n]; }
+function starburst(x, y, r, rot) {
+  let rays = ''; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + (rot || 0); const len = i % 2 ? r * 0.55 : r; rays += `<line x1="${x}" y1="${y}" x2="${(x + Math.cos(a) * len).toFixed(1)}" y2="${(y + Math.sin(a) * len).toFixed(1)}"/>`; }
+  return `<g class="burst">${rays}<circle cx="${x}" cy="${y}" r="${r * 0.12}"/></g>`;
+}
 function renderStatic() {
   const key = S.locs.map((l) => l.loc).join(',') + '|' + S.players.length;
   if (key === staticKey) return; staticKey = key;
   const st = $('#static'); let h = '';
   const at = (x, y, w, hh, cls, inner, extra, attrs) => `<div class="${cls}" style="left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}${hh ? `height:${hh}px;` : ''}${extra || ''}"${attrs ? ' ' + attrs : ''}>${inner || ''}</div>`;
-  // score track: a string of C9 bulbs on a wire around the board
-  const sc = L.score.map(([x, y]) => [bx(x), byy(y)]);
-  let path = `M${sc[0][0]} ${sc[0][1]}`;
-  for (let i = 1; i < sc.length; i++) { const [x0, y0] = sc[i - 1], [x1, y1] = sc[i]; path += ` Q${(x0 + x1) / 2 + (y1 - y0) * 0.12} ${(y0 + y1) / 2 - (x1 - x0) * 0.12} ${x1} ${y1}`; }
-  h += `<svg class="wire" viewBox="0 0 ${STAGE_W} ${STAGE_H}" width="${STAGE_W}" height="${STAGE_H}"><path d="${path} Z" /></svg>`;
-  sc.forEach(([x, y], i) => { h += at(x - 17, y - 22, 34, 48, 'socket', `<svg viewBox="0 0 24 34"><use href="#c9"/></svg>`, `--bulb-c:var(--bulb-off);transform:rotate(${sockRot(i)}deg)`); if (i % 5 === 0) h += at(x - 26, y - 26, 52, 52, 'snum', `<span>${i}</span>`); });
-  // track action panels (Claw Machine, Decoy Dolls, Switch Tracks, Window Display)
-  [['rose', 345], ['violet', 632], ['ivory', 920], ['teal', 1208]].forEach(([c, y]) => {
+  // the sky: gold starbursts printed on the board (behind everything)
+  let sky = '';
+  [[330, 250, 120, .1], [1250, 560, 70, .3], [2350, 520, 90, .2], [3330, 260, 130, 0], [2980, 1150, 60, .4], [520, 1230, 55, .25], [3420, 1500, 75, .1]].forEach(([x, y, r, a]) => { sky += starburst(x, y, r, a); });
+  h += `<svg class="sky" viewBox="0 ${BY} 3600 2400" width="3600" height="2400" style="top:${BY}px">${sky}</svg>`;
+  // toy track actions: two cards each side of the Cheer Meter
+  [['rose', 640], ['violet', 1070], ['ivory', 2090], ['teal', 2520]].forEach(([c, x]) => {
     const t = C.tracks[c];
-    h += at(120, BY + y - 10, 450, 0, `trackcard r-${c}`, `<div class="th"><i class="roundel">${ico(VAN_ICON[c], { line: true })}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
+    h += at(x, BY + 70, 410, 0, `trackcard r-${c}`, `<div class="th"><i class="roundel">${ico(VAN_ICON[c])}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
   });
-  // Cheer Meter: a needled gauge. The 12 meter stops sit on the dial's scale; each player's needle points at their stop.
-  const MG = meterGeom();
+  // Cheer Meter gauge
   {
-    const FR = MG.R + 70, P2 = (a, r) => [FR + Math.cos(a) * r, FR + Math.sin(a) * r];
+    const M = G.meter, FR = M.FR, P2 = (a, r) => [FR + Math.cos(a) * r, FR + Math.sin(a) * r];
     const BAND = ['var(--nice)', 'var(--nice)', 'var(--nice)', 'var(--brand-chartreuse)', 'var(--brand-chartreuse)', 'var(--brand-lemon)', 'var(--brand-lemon)', 'var(--brand-mustard)', 'var(--brand-mustard)', '#E5604F', '#E5604F', 'var(--brand-cherry)'];
-    const A = MG.ang, n = A.length, half = (i) => (i <= 0 ? A[0] + (A[0] - A[1]) / 2 : i >= n ? A[n - 1] - (A[n - 2] - A[n - 1]) / 2 : (A[i - 1] + A[i]) / 2);
-    // angles run upper left → bottom → upper right, i.e. decreasing, which SVG draws counter-clockwise (sweep 0)
+    const A = M.ang, n = A.length, half = (i) => (i <= 0 ? A[0] + (A[0] - A[1]) / 2 : i >= n ? A[n - 1] - (A[n - 2] - A[n - 1]) / 2 : (A[i - 1] + A[i]) / 2);
     const arc = (a0, a1, r) => { const [x0, y0] = P2(a0, r), [x1, y1] = P2(a1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${Math.abs(a0 - a1) > Math.PI ? 1 : 0} 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
     let g = `<circle cx="${FR}" cy="${FR}" r="${FR - 4}" class="bezel"/><circle cx="${FR}" cy="${FR}" r="${FR - 26}" class="face"/>`;
-    for (let i = 0; i < n; i++) g += `<path d="${arc(half(i), half(i + 1), MG.R)}" class="band" style="stroke:${BAND[i]}"/>`;
-    g += `<path d="${arc(half(0), half(n), MG.R + 30)}" class="rim"/><path d="${arc(half(0), half(n), MG.R - 30)}" class="rim"/>`;
+    for (let i = 0; i < n; i++) g += `<path d="${arc(half(i), half(i + 1), M.R)}" class="band" style="stroke:${BAND[i]}"/>`;
+    g += `<path d="${arc(half(0), half(n), M.R + 30)}" class="rim"/><path d="${arc(half(0), half(n), M.R - 30)}" class="rim"/>`;
     for (let i = 0; i < n; i++) {
-      const [x0, y0] = P2(A[i], MG.R - 30), [x1, y1] = P2(A[i], MG.R + 30); g += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick"/>`;
-      if (i < n - 1) { const m = (A[i] + A[i + 1]) / 2; const [u0, v0] = P2(m, MG.R + 6), [u1, v1] = P2(m, MG.R + 30); g += `<line x1="${u0}" y1="${v0}" x2="${u1}" y2="${v1}" class="tick minor"/>`; }
-      const [tx, ty] = P2(A[i], MG.R - 66); const unlock = i === 1 || i === 5 || i === 9;
-      if (unlock) g += `<circle cx="${tx}" cy="${ty}" r="30" class="unlock"/>`;
+      const [x0, y0] = P2(A[i], M.R - 30), [x1, y1] = P2(A[i], M.R + 30); g += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" class="tick"/>`;
+      const [tx, ty] = P2(A[i], M.R - 60); const unlock = i === 1 || i === 5 || i === 9;
+      if (unlock) g += `<circle cx="${tx}" cy="${ty}" r="23" class="unlock"/>`;
       g += `<text x="${tx}" y="${ty}" class="num${i === 0 ? ' start' : ''}">${LW.MULT_LABEL[i] === 'Start' ? 'S' : LW.MULT_LABEL[i]}</text>`;
     }
-    g += `<text x="${FR}" y="${FR - 168}" class="title">Cheer Meter</text><text x="${FR}" y="${FR - 146}" class="sub">every toy delivered winds it up</text><text x="${FR}" y="${FR - 130}" class="sub">yellow stops unlock a track level</text>`;
-    h += at(MG.cx - FR, MG.cy - FR, FR * 2, FR * 2, 'gauge', `<svg viewBox="0 0 ${FR * 2} ${FR * 2}" width="${FR * 2}" height="${FR * 2}">${g}</svg>`);
+    g += `<text x="${FR}" y="${FR - 190}" class="title">Cheer Meter</text><text x="${FR}" y="${FR - 164}" class="sub">every toy delivered winds it up</text><text x="${FR}" y="${FR - 146}" class="sub">yellow stops unlock a track level</text>`;
+    h += at(M.cx - FR, M.cy - FR, FR * 2, FR * 2, 'gauge', `<svg viewBox="0 0 ${FR * 2} ${FR * 2}" width="${FR * 2}" height="${FR * 2}">${g}</svg>`);
   }
-  // Sleigh Route: the Lightward Breath layout, column for column. Each column is one tilted panel; its cells are the reward spaces.
-  const routeCol = (col, ci) => {
-    const pts = col.map((r) => [bx(r.xy[0]), byy(r.xy[1])]); const n = pts.length;
-    const [f, l] = [pts[0], pts[n - 1]]; const step = n > 1 ? Math.hypot(l[0] - f[0], l[1] - f[1]) / (n - 1) : 85;
-    const [cx, cy] = center(pts); const deg = n > 1 ? Math.atan2(l[0] - f[0], l[1] - f[1]) * 180 / Math.PI : 0;
-    const W = 108, H = n * step + 14;
-    const cells = col.map((r, ri) => { const acts = LW.BREATH[ci][ri]; return `<div class="rc" style="height:${step}px" title="${esc(F.actTitle(acts))}">${acts.map((a) => `<span class="ra">${F.act(a)}</span>`).join('')}</div>`; }).join('');
-    return at(cx - W / 2, cy - H / 2, W, H, `rcol${n < 4 ? ' short' : ''}`, cells, `transform:rotate(${(-deg).toFixed(2)}deg)`);
-  };
-  L.breath.forEach((col, ci) => { if (col.length < 4) h += routeCol(col, ci); });
-  L.breath.forEach((col, ci) => { if (col.length >= 4) h += routeCol(col, ci); });
-  { const [x, y] = L.breath_start; h += at(bx(x) - 78, byy(y) - 190, 150, 380, 'rstart', `<img src="${F.AS}stk/sled_sticker.webp" alt=""><b>Sleigh<br>Barn</b><small>start</small>`); }
-  { const fx = bx(L.breath_finish[0][0]), y0 = byy(L.breath_finish[0][1]), y2 = byy(L.breath_finish[2][1]);
-    h += at(fx - 110, y0 - 70, 230, y2 - y0 + 140, 'rfinish', L.breath_finish.map((p, k) => `<div class="fr"><span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span></div>`).join('')); }
-  [[4, 'Snowfields'], [12, 'Northern Lights'], [19, "Star's Reach"]].forEach(([ci, name]) => { const r = L.breath[ci][L.breath[ci].length - 1]; h += at(bx(r.xy[0]) - 110, byy(r.xy[1]) + 70, 220, 40, 'routelabel', esc(name)); });
-  h += at(bx(L.breath[0][0].xy[0]) - 40, byy(L.breath[0][0].xy[1]) - 150, 420, 56, 'plaque left', 'Sleigh Route');
-  // Elves on the Shelf
-  for (const row of [4, 7, 9]) {
-    const pts = L.flight[row].map(([x, y]) => [bx(x), byy(y)]); const [cx, cy] = center(pts);
-    h += at(cx - 46, cy - 46, 92, 92, 'shelfnum', `<span>${row}</span>`);
-    pts.forEach(([x, y], j) => { const acts = LW.FLIGHT[row][j]; h += at(x - 44, y - 44, 88, 88, 'shelfspot', acts.map((a) => F.act(a)).join('')); });
-    const fd = L.flight_data.find((f) => f.row === row); if (fd) h += at(cx - 130, cy + 96, 260, 0, 'shelfend', `<small>Night’s end</small>${esc(T(fd.year_end))}`);
+  // C9 score string: the socket of every bulb sits on the wire; every bulb lit; the score printed on every fifth bulb
+  {
+    const sc = G.score; let wire = `M${sc[0].x.toFixed(1)} ${sc[0].y.toFixed(1)}`;
+    for (let i = 1; i <= sc.length; i++) { const a = sc[i - 1], b = sc[i % sc.length]; wire += ` Q${((a.x + b.x) / 2 - (a.nx + b.nx) * 7).toFixed(1)} ${((a.y + b.y) / 2 - (a.ny + b.ny) * 7).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`; }
+    let bulbs = '', nums = '';
+    sc.forEach((p, i) => {
+      const deg = Math.atan2(p.ny, p.nx) * 180 / Math.PI - 90;
+      bulbs += `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${deg.toFixed(1)}) scale(2.3) translate(-12 -1)" style="--bulb-c:var(--bulb-${1 + (i % 5)})"><use href="#c9" width="24" height="34"/></g>`;
+      if (i % 5 === 0) nums += `<text x="${(p.x + p.nx * 50).toFixed(1)}" y="${(p.y + p.ny * 50).toFixed(1)}">${i}</text>`;
+    });
+    const B = G.bounds;
+    h += `<svg class="string" viewBox="${B.x0} 0 ${B.x1 - B.x0} ${B.y1}" width="${B.x1 - B.x0}" height="${B.y1}" style="left:${B.x0}px;top:0"><path class="wire" d="${wire}"/><g class="bulbs">${bulbs}</g><g class="nums">${nums}</g></svg>`;
   }
-  { const p9 = center(L.flight[9].map(([x, y]) => [bx(x), byy(y)])), p4 = center(L.flight[4].map(([x, y]) => [bx(x), byy(y)])); h += at(p9[0] - 40, p9[1] - 230, p4[0] - p9[0] + 80, 56, 'plaque', `${ico('Flight_placement')} Elves on the Shelf <small>heights 9 · 7 · 4</small>`); }
+  // Sleigh Route: one straight, gap-free band
+  {
+    const R = G.route; let cols = '';
+    L.breath.forEach((col, ci) => {
+      cols += `<div class="rcol${col.length < 4 ? ' short' : ''}">${col.map((r, ri) => { const acts = LW.BREATH[ci][ri]; return `<div class="rc" title="${esc(F.actTitle(acts))}">${acts.map((a) => `<span class="ra">${F.act(a)}</span>`).join('')}</div>`; }).join('')}</div>`;
+    });
+    h += at(R.start.x, R.start.y, R.start.w, R.start.h, 'rstart', `<img src="${F.AS}stk/sled_sticker.webp" alt=""><b>Sleigh<br>Barn</b><small>start</small>`);
+    h += at(R.x0, R.y0, R.colW * L.breath.length, R.H, 'rband', cols, `--colw:${R.colW}px`);
+    h += at(R.finish.x, R.finish.y, R.finish.w, R.finish.h, 'rfinish', [0, 1, 2].map((k) => `<div class="fr"><span class="pl">${['1st', '2nd', '3rd'][k]}</span><span class="num">${[15, 10, 5][k]}</span><span class="pile">${ico('Favour')}<i>/</i>${ico('Tribute')}</span></div>`).join(''));
+    [[4, 'Snowfields'], [12, 'Northern Lights'], [19, 'Star’s Reach']].forEach(([ci, name]) => { h += at(R.x0 + (ci + 0.5) * R.colW - 120, R.y0 + R.H + 14, 240, 44, 'routelabel', esc(name)); });
+    h += at(R.x0, R.y0 - 74, 420, 56, 'plaque left', `${ico('Sail')} Sleigh Route`);
+  }
+  // Elves on the Shelf: 9 / 7 / 4, the Cheer level on the left, six spaces on the shelf, night's end below
+  {
+    const Sh = G.shelf;
+    h += at(Sh.x0, Sh.y0 - 110, 560, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
+    for (const row of [9, 7, 4]) {
+      const y = Sh.rowY(row); const fd = L.flight_data.find((f) => f.row === row);
+      h += at(Sh.x0, y - 6, Sh.label - 12, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`);
+      h += at(Sh.x0 + Sh.label - 10, y + Sh.size + 2, 6 * Sh.sp + 18, 22, 'plank', '');
+      for (let j = 0; j < 6; j++) { const s = Sh.spot(row, j); const acts = LW.FLIGHT[row][j]; h += at(s.x, s.y, s.w, s.h, 'shelfspot', acts.map((a) => F.act(a)).join(''), '', `title="${esc(F.actTitle(acts))}"`); }
+      if (fd) h += at(Sh.x0 + Sh.label - 10, y + Sh.size + 32, 6 * Sh.sp + 18, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
+    }
+  }
   // Letters to Santa, Mall Santa deck, Gift Table, Re-Gift Bin
   const tr = L.tribute; const lab = { Draw: 'Letters', 1: '', 2: '', 3: '', 4: '', Discard: 'Dead letters' };
   for (const [k, [x, y, w, hh]] of Object.entries(tr)) h += at(bx(x) + 6, byy(y) + 4, w * PX - 12, hh * PX - 8, 'slotline card', `<span>${esc(lab[k] || k)}</span>`);
   h += at(bx(tr.Draw[0]), byy(tr.Draw[1]) - 70, 560, 56, 'plaque left', `${ico('Draw_Tribute_card')} Letters to Santa`);
-  { const [x, y, w, hh] = L.visions; h += at(bx(x) + 6, byy(y) + 4, w * PX - 12, hh * PX - 8, 'slotline', '<span>Mall Santas</span>'); }
+  h += at(VIS.x, VIS.y, VIS.w, VIS.h, 'slotline', '<span>Mall Santas</span>');
   L.draft.forEach((row, r) => { row.forEach(([x, y, w, hh]) => { h += at(bx(x) + 4, byy(y) + 4, w * PX - 8, hh * PX - 8, 'slotline tile', ''); }); const [x, y] = row[0]; h += at(bx(x) - 66, byy(y) + 40, 52, 70, 'rownum', `<span>${r + 1}</span>`); });
-  { const [x, y] = L.draft[0][0]; h += at(bx(x) + 120, byy(y) - 120, 520, 56, 'plaque left', `${ico('Take_tiles_from_draft_row')} Gift Table`); }
-  for (const [c, [x, y, w, hh]] of Object.entries(L.ash)) h += at(bx(x) + 4, byy(y) + 4, w * PX - 8, hh * PX - 8, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c], { line: true })}</i>`);
-  { const r0 = L.ash.rose; h += at(bx(r0[0]), byy(r0[1]) - 66, 520, 56, 'plaque left', `${ico('regift-bin')} Re-Gift Bin`); }
+  { const [x, y] = L.draft[0][0]; h += at(bx(x) + 120, byy(y) - 90, 520, 56, 'plaque left', `${ico('Take_tiles_from_draft_row')} Gift Table`); }
+  for (const [c, [x, y, w, hh]] of Object.entries(L.ash)) h += at(bx(x) + 4, byy(y) + 4, w * PX - 8, hh * PX - 8, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c])}</i>`);
+  { const r0 = L.ash.rose; h += at(bx(r0[0]), byy(r0[1]) - 76, 520, 56, 'plaque left', `${ico('regift-bin')} Re-Gift Bin`); }
   // tonight's work order
   const PH_ICON = ['clock', 'advent-star', 'bow', 'Flight_placement', 'Consumption', 'Take_tiles_from_draft_row', 'Replenish'];
-  L.phases.forEach(([x, y], i) => { h += at(bx(x) - 52, byy(y) - 52, 104, 104, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`); if (i) h += at(bx(x) - 82, byy(y) - 18, 24, 36, 'chev', '›'); });
+  L.phases.forEach(([x, y], i) => { h += at(bx(x) - 52, byy(y) - 60, 104, 104, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`); if (i) h += at(bx(x) - 82, byy(y) - 26, 24, 36, 'chev', '›'); });
   // North Pole locations (the shuffled map is fixed for the whole game)
   S.locs.forEach((Lc, i) => { const cell = L.locations[i]; h += at(bx(cell[0]), byy(cell[1]), 300, 300, 'locwrap', F.locHTML(Lc.loc), '', `data-i="${i}"`); });
   st.innerHTML = h;
   st.querySelectorAll('.locwrap').forEach((n, i) => { const d = S.locs[i].loc; zoomable(n, () => F.locHTML(d), 420); });
 }
-// the Cheer Meter's stops lie on a circle: find its centre and radius from the layout (symmetric about the vertical)
-let MG_ = null;
-function meterGeom() {
-  if (MG_) return MG_;
-  const mp = L.multiplier.map(([x, y]) => [bx(x), byy(y)]); const n = mp.length;
-  const cx = (mp[0][0] + mp[n - 1][0]) / 2; const [x0, y0] = mp[0], [x5, y5] = mp[Math.floor(n / 2) - 1];
-  const cy = ((x5 - cx) ** 2 + y5 ** 2 - (x0 - cx) ** 2 - y0 ** 2) / (2 * (y5 - y0));
-  // unwrap so the angles run continuously from the upper left, round the bottom, to the upper right
-  const ang = mp.map(([x, y]) => { const a = Math.atan2(y - cy, x - cx); return a < -Math.PI / 2 ? a + 2 * Math.PI : a; });
-  const R = Math.hypot(x0 - cx, y0 - cy);
-  return (MG_ = { cx, cy, R: R * 0.82, ang });
-}
+// Mall Santa deck: top right of the board, beside the track cards
+const VIS = { x: 3000, y: BY + 82, w: 285, h: 195 };
 const prevNeedle = {};
-function sockRot(i) { const n = L.score.length; const [x0, y0] = L.score[(i - 1 + n) % n], [x1, y1] = L.score[(i + 1) % n]; return Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI + 180; }
 
 function renderBoard() {
   renderStatic();
@@ -341,32 +385,32 @@ function renderBoard() {
   const add = (e) => { layer.appendChild(e); return e; };
   const node = (cls, x, y, w, h, html) => { const d = el('div', cls, html); Object.assign(d.style, { left: x + 'px', top: y + 'px' }); if (w) d.style.width = w + 'px'; if (h) d.style.height = h + 'px'; return d; };
   // Advent calendar above the board: Dec 19 has no window, then one window per night
-  const omenX0 = 2185, omenW = 260;
-  const y1 = node('omen first', omenX0 - 290, 20, 260, 168, `<b>${esc(C.night(1))}</b><span>No Advent window tonight</span>`); if (S.year === 1) y1.classList.add('now'); add(y1);
+  const A = G.adv;
+  const y1 = node('omen first', A.x(0), A.y, A.w, A.h, `<b>${esc(C.night(1))}</b><span>No Advent window tonight</span>`); if (S.year === 1) y1.classList.add('now'); add(y1);
   S.omens.forEach((o, i) => {
-    const d = node('omen', omenX0 + i * (omenW + 20), 20, omenW, 168, scaled(F.adventHTML(o, i + 2), ADV[0], ADV[1], omenW, 168));
+    const d = node('omen', A.x(i + 1), A.y, A.w, A.h, scaled(F.adventHTML(o, i + 2), ADV[0], ADV[1], A.w, A.h));
     if (S.year === i + 2) d.classList.add('now'); if (S.year > i + 2) d.classList.add('past');
     zoomable(d, () => F.adventHTML(o, i + 2), 520);
     const toks = el('div', 'toks');
-    S.players.forEach((P, p) => P.omenTok.forEach((t, k) => { if (t !== o) return; const s = el('span', 'otok', piece('peek', P.key, 44)); s.title = `${pname(p)}’s Peek token`; s.dataset.k = `omen-${p}-${k}`; s.dataset.snd = 'place'; toks.appendChild(s); }));
+    S.players.forEach((P, p) => P.omenTok.forEach((t, k) => { if (t !== o) return; const s = el('span', 'otok', piece('peek', P.key, 40)); s.title = `${pname(p)}’s Peek token`; s.dataset.k = `omen-${p}-${k}`; s.dataset.snd = 'place'; toks.appendChild(s); }));
     d.appendChild(toks); add(d);
   });
-  // the countdown: how many nights are left
-  add(node('countdown', omenX0 - 290 - 330, 30, 300, 150, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`));
-  // Elves, Christmas Trees and crew on the locations
+  add(node('countdown', 2330, 150, 300, 140, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`));
+  // Elves, Christmas Trees and crew stand on the location's picture, never on its printed panel
   S.locs.forEach((Lc, i) => {
-    const cell = L.locations[i]; const x = bx(cell[0]), y = byy(cell[1]);
-    const row = node('gwrow', x + 10, y + 176, 280, 0);
-    Lc.gw.forEach((n, p) => { if (!n) return; const g = el('div', 'g', piece('elf', S.players[p].key, 62) + (n > 1 ? `<b>${n}</b>` : '')); g.title = `${pname(p)}: ${n} ${n > 1 ? 'Elves' : 'Elf'}`; g.dataset.k = `gw-${i}-${p}`; g.dataset.n = n; row.appendChild(g); });
+    const cell = L.locations[i]; const x = bx(cell[0]), y = byy(cell[1]); const centre = Lc.loc === 14 || Lc.loc === 15;
+    const row = node('gwrow' + (centre ? ' centre' : ''), x + 14, y + 54, centre ? 168 : 160, centre ? 90 : 150);
+    Lc.gw.forEach((n, p) => { if (!n) return; const g = el('div', 'g', piece('elf', S.players[p].key, centre ? 46 : 56) + (n > 1 ? `<b>${n}</b>` : '')); g.title = `${pname(p)}: ${n} ${n > 1 ? 'Elves' : 'Elf'}`; g.dataset.k = `gw-${i}-${p}`; g.dataset.n = n; row.appendChild(g); });
     add(row);
-    if (Lc.lantern !== null) { const t = node('piece tree', x + 222, y + 50, 0, 0, piece('tree', S.players[Lc.lantern].key, 74)); t.dataset.k = `lan-${i}`; t.dataset.snd = 'place'; t.title = `${pname(Lc.lantern)}’s Christmas Tree`; add(t); }
+    if (Lc.lantern !== null) { const t = node('piece tree', x + 233, y + 52, 0, 0, piece('tree', S.players[Lc.lantern].key, 66)); t.dataset.k = `lan-${i}`; t.dataset.snd = 'place'; t.title = `${pname(Lc.lantern)}’s Christmas Tree`; add(t); }
   });
   const here = {};
   S.players.forEach((P, p) => { (here[P.preacher] = here[P.preacher] || []).push(p); });
   for (const [i, ps] of Object.entries(here)) {
-    const cell = L.locations[i];
+    const cell = L.locations[i]; const centre = S.locs[i].loc === 14 || S.locs[i].loc === 15; const mh = centre ? 80 : 104;
+    const foot = byy(cell[1]) + (centre ? 144 : 204);   // bottom of the picture window
     ps.forEach((p, k) => {
-      const m = node('piece crew', bx(cell[0]) + 118 + (k - (ps.length - 1) / 2) * 58, byy(cell[1]) + 168, 0, 0, piece('crew', S.players[p].key, 118));
+      const m = node('piece crew', bx(cell[0]) + 200 + (k - (ps.length - 1) / 2) * (ps.length > 3 ? 30 : 42) - mh * 0.3, foot - mh, 0, 0, piece('crew', S.players[p].key, mh));
       m.style.zIndex = 10; m.title = pname(p); m.dataset.k = 'pre-' + p; m.dataset.snd = 'place'; add(m);
     });
   }
@@ -376,60 +420,64 @@ function renderBoard() {
   if (S.tdeck.length) cardAt(tr.Draw, F.letterBack(S.tdeck.length));
   S.trow.forEach((c, i) => { if (c) { const d = cardAt(tr[String(i + 1)], F.letterHTML(c), 'tr-' + c); zoomable(d, zLetter(c), 300); d.dataset.snd = 'card'; d.dataset.from = 'deck'; } });
   if (S.tdisc.length) { const d = cardAt(tr.Discard, F.letterHTML(S.tdisc[S.tdisc.length - 1])); d.classList.add('dead'); add(node('badge', bx(tr.Discard[0]) + 20, byy(tr.Discard[1]) + 10, 0, 0, S.tdisc.length)); }
-  if (S.vdeck.length) { const [x, y, w, h] = L.visions; add(node('cardslot', bx(x) + 10, byy(y) + 8, w * PX - 20, h * PX - 16, scaled(F.msBack(S.vdeck.length), 400, 270, w * PX - 20, h * PX - 16))); }
+  if (S.vdeck.length) add(node('cardslot', VIS.x + 8, VIS.y + 8, VIS.w - 16, VIS.h - 16, scaled(F.msBack(S.vdeck.length), 400, 270, VIS.w - 16, VIS.h - 16)));
   // Gift Table
   S.draft.forEach((row, r) => row.forEach((id, i) => { const [x, y, w, h] = L.draft[r][i]; const d = node('tilewrap', bx(x), byy(y), w * PX, h * PX, F.tileHTML(id)); d.dataset.k = 'dr-' + id; d.dataset.snd = 'tile'; d.dataset.flip = 1; add(d); zoomable(d, zTile(id), 240); }));
-  { const [x, y] = L.draft[0][0]; const b = node('badge big', bx(x) - 10, byy(y) - 120, 0, 0, `${ico('Take_tiles_from_draft_row')} ${S.bag.length}`); b.title = 'Presents left in the Gift Pile'; add(b); }
-  // Re-Gift Bin
+  { const [x, y] = L.draft[0][0]; const b = node('badge big', bx(x) - 10, byy(y) - 90, 0, 0, `${ico('Take_tiles_from_draft_row')} ${S.bag.length}`); b.title = 'Presents left in the Gift Pile'; add(b); }
+  // Re-Gift Bin: each pile centred in its bin
   const binOf = (id) => { const c = DATA.tiles[id].colours[0]; return L.ash[c] ? c : 'wild'; };
   const bins = {}; for (const id of S.ash) (bins[binOf(id)] = bins[binOf(id)] || []).push(id);
   for (const [c, ids] of Object.entries(bins)) {
     const r = L.ash[c] || L.ash.wild; if (!r) continue; const [x, y, w, h] = r;
-    const s = 118, stp = Math.min(12, 60 / Math.max(1, ids.length - 1));
-    ids.forEach((id, k) => { const d = node('tilewrap', bx(x) + (w * PX - s) / 2 + (k % 2 ? 6 : -6), byy(y) + 52 + k * stp, s, s, F.tileHTML(id)); d.dataset.k = 'ash-' + id; d.dataset.snd = 'tile'; add(d); zoomable(d, zTile(id), 240); });
+    const s = 116, stp = ids.length > 1 ? Math.min(12, 40 / (ids.length - 1)) : 0, pile = s + stp * (ids.length - 1);
+    const left = bx(x) + (w * PX - s) / 2, top = byy(y) + 30 + (h * PX - 30 - pile) / 2;
+    ids.forEach((id, k) => { const d = node('tilewrap', left, top + k * stp, s, s, F.tileHTML(id)); d.dataset.k = 'ash-' + id; d.dataset.snd = 'tile'; add(d); zoomable(d, zTile(id), 240); });
     if (ids.length > 1) add(node('badge', bx(x) + w * PX - 34, byy(y) + h * PX - 34, 0, 0, ids.length));
   }
-  // Sleigh Route: tailwinds and sleds
-  for (const [colS, toks] of Object.entries(S.updrafts)) toks.forEach((v) => { const pos = L.updrafts[colS][v === 3 ? 0 : 1]; const u = node('updraft', bx(pos[0]), byy(pos[1]), 0, 0, `<svg viewBox="0 0 34 34"><use href="#tailwind-token"/></svg><b>${v}</b>`); u.title = `Tailwind token: ${v} Cheer`; add(u); });
+  // Sleigh Route: tailwinds under their columns, and the sleds
+  const R = G.route;
+  for (const [colS, toks] of Object.entries(S.updrafts)) toks.forEach((v) => { const ci = +colS - 1; const u = node('updraft', R.x0 + (ci + 0.5) * R.colW + (v === 3 ? -36 : 36), R.y0 + R.H + 40, 0, 0, `<svg viewBox="0 0 34 34"><use href="#tailwind-token"/></svg><b>${v}</b>`); u.title = `Tailwind token: ${v} Cheer`; add(u); });
   const sleds = {};
   S.players.forEach((P, p) => {
     if (P.kite.removed) return;
-    let pos; if (P.kite.finished) pos = L.breath_finish[Math.min(2, S.finished.indexOf(p))]; else if (P.kite.col === 0) pos = L.breath_start; else pos = L.breath[P.kite.col - 1][P.kite.row].xy;
-    const key = pos.join(); const k = sleds[key] = (sleds[key] || 0) + 1;
-    const d = node('piece sled', bx(pos[0]) - 40 + (k - 1) * 22, byy(pos[1]) - 30 - (k - 1) * 14, 0, 0, piece('sled', P.key, 52)); d.style.zIndex = 12; d.title = `${pname(p)}’s sled`; d.dataset.k = 'kite-' + p; d.dataset.snd = 'slide'; add(d);
+    let cx, cy;
+    if (P.kite.finished) [cx, cy] = R.finishPos(Math.min(2, S.finished.indexOf(p)));
+    else if (P.kite.col === 0) { cx = R.start.x + R.start.w / 2 + 10; cy = R.start.y + R.start.h / 2; }
+    else { const c = R.cell(P.kite.col - 1, P.kite.row); cx = c.x + c.w / 2; cy = c.y + c.h / 2; }
+    const key = cx + ',' + cy; const k = sleds[key] = (sleds[key] || 0) + 1;
+    const d = node('piece sled', cx - 32 + (k - 1) * 14, cy - 30 + (k - 1) * 18, 0, 0, piece('sled', P.key, 46)); d.style.zIndex = 12; d.title = `${pname(p)}’s sled`; d.dataset.k = 'kite-' + p; d.dataset.snd = 'slide'; add(d);
   });
   // Elves on the Shelf
-  for (const row of [4, 7, 9]) S.flight[row].forEach((o, j) => { if (o === null) return; const pos = L.flight[row][j]; const d = node('piece shelfelf', bx(pos[0]) - 24, byy(pos[1]) - 40, 0, 0, piece('elf', S.players[o].key, 70)); d.style.zIndex = 12; d.dataset.k = `fl-${row}-${j}`; d.dataset.snd = 'place'; d.title = `${pname(o)}’s Elf on the Shelf`; add(d); });
+  for (const row of [4, 7, 9]) S.flight[row].forEach((o, j) => { if (o === null) return; const s = G.shelf.spot(row, j); const d = node('piece shelfelf', s.x + 10, s.y - 20, 0, 0, piece('elf', S.players[o].key, 84)); d.style.zIndex = 12; d.dataset.k = `fl-${row}-${j}`; d.dataset.snd = 'place'; d.title = `${pname(o)}’s Elf on the Shelf`; add(d); });
   // Cheer Meter needles, one per player in their colour; players on the same stop fan out a little
-  const MG = meterGeom(); const multN = {};
+  const M = G.meter; const multN = {};
   S.players.forEach((P, p) => {
     const k = multN[P.mult] = (multN[P.mult] || 0) + 1; const same = S.players.filter((Q) => Q.mult === P.mult).length;
-    const deg = MG.ang[P.mult] * 180 / Math.PI + 90 + (k - 1 - (same - 1) / 2) * 3.2;
-    const d = node(`needle ${pcls(p)}`, MG.cx, MG.cy, 0, 0, '<i></i>'); d.style.setProperty('--len', (MG.R + 18 - (k - 1) * 16) + 'px');
+    const deg = M.ang[P.mult] * 180 / Math.PI + 90 + (k - 1 - (same - 1) / 2) * 3.2;
+    const d = node(`needle ${pcls(p)}`, M.cx, M.cy, 0, 0, '<i></i>'); d.style.setProperty('--len', (M.R + 18 - (k - 1) * 16) + 'px');
     d.style.transform = `rotate(${deg}deg)`; d.title = `${pname(p)}: Cheer Meter ${LW.MULT_LABEL[P.mult]}`; d.style.zIndex = 13;
     const was = prevNeedle[p]; if (was !== undefined && Math.abs(was - deg) > 0.5) { d.animate([{ transform: `rotate(${was}deg)` }, { transform: `rotate(${deg + (deg > was ? 4 : -4)}deg)`, offset: .8 }, { transform: `rotate(${deg}deg)` }], { duration: 900, easing: 'cubic-bezier(.3,.7,.3,1)' }); snd('slide'); }
     prevNeedle[p] = deg; add(d);
   });
   { const vp = Math.min(viewP, S.players.length - 1); const v = String(S.players[vp].favour).padStart(3, '0');
-    add(node(`odo ${pcls(vp)}`, MG.cx - 90, MG.cy - 118, 180, 64, `${[...v].map((c) => `<b>${c}</b>`).join('')}<small>${esc(pname(vp))}’s Cheer</small>`));
-    add(node('hub', MG.cx - 38, MG.cy - 38, 76, 76, '<i></i>')); }
-  // C9 score string: bulbs light up to the highest score on the table; each player has a Cheer bulb and a Belief envelope
-  const top = Math.min(L.score.length - 1, Math.max(0, ...S.players.flatMap((P) => [P.favour, P.tribute])));
-  const lit = el('div', 'litbulbs'); let lh = '';
-  for (let i = 1; i <= top; i++) { const [x, y] = L.score[i]; lh += `<div class="socket lit" style="left:${bx(x) - 17}px;top:${byy(y) - 22}px;--bulb-c:var(--bulb-${1 + (i % 5)});transform:rotate(${sockRot(i)}deg)"><svg viewBox="0 0 24 34"><use href="#c9"/></svg></div>`; }
-  lit.innerHTML = lh; add(lit);
+    add(node(`odo ${pcls(vp)}`, M.cx - 90, M.cy - 128, 180, 64, `${[...v].map((c) => `<b>${c}</b>`).join('')}<small>${esc(pname(vp))}’s Cheer</small>`));
+    add(node('hub', M.cx - 38, M.cy - 38, 76, 76, '<i></i>')); }
+  // score counters: a wooden Cheer piece and a wooden Belief piece per player, standing on their bulb
   const sc = {};
   S.players.forEach((P, p) => {
     for (const pile of ['favour', 'tribute']) {
-      const v = P[pile]; const i = v % L.score.length; const pos = L.score[i]; const k = sc[i] = (sc[i] || 0) + 1;
-      const html = pile === 'favour' ? piece('bulb', P.key, 46) : F.svgPiece('belief-marker', P.key, 40);
-      const d = node(`piece score ${pile}`, bx(pos[0]) - 20 + ((k - 1) % 3 - 1) * 16, byy(pos[1]) - 26 + (Math.floor((k - 1) / 3) - 0.5) * 16, 0, 0, html);
+      const v = P[pile]; const i = v % G.score.length; const b = G.score[i]; const k = sc[i] = (sc[i] || 0) + 1;
+      // stand just inside the string, beside the bulb; pieces sharing a bulb step further in
+      const along = ((k - 1) % 3 - 1) * 54, inward = 50 + Math.floor((k - 1) / 3) * 58;
+      const cx = b.x - b.nx * inward - b.ny * along, cy = b.y - b.ny * inward + b.nx * along;
+      const mh = 66;
+      const d = node(`piece score ${pile}`, cx - mh * 0.5, cy - mh * 0.55, 0, 0, piece(pile === 'favour' ? 'cheer' : 'belief', P.key, mh));
       d.style.zIndex = 14; d.title = `${pname(p)}: ${v} ${pile === 'favour' ? 'Cheer' : 'Belief'}`; d.dataset.k = pile + '-' + p; d.dataset.snd = 'slide'; add(d);
     }
   });
   // tonight's phase marker
   const ph = { omen: 1, bonfire: 2, yearEnd: 3, consumption: 4, draft: 5, replenish: 6 }[S.phase];
-  if (ph !== undefined) { const pos = L.phases[ph]; add(node('phase', bx(pos[0]), byy(pos[1]), 0, 0, piece('bell', null, 54))); }
+  if (ph !== undefined) { const pos = L.phases[ph]; add(node('phase', bx(pos[0]), byy(pos[1]) - 8, 0, 0, piece('bell', null, 54))); }
   renderHot(layer);
   animateDiff(layer, 'board');
 }
@@ -438,16 +486,16 @@ function renderBoard() {
 function boardRect(t) {
   switch (t.k) {
     case 'loc': { const c = L.locations[t.i]; return [bx(c[0]), byy(c[1]), 300, 300]; }
-    case 'breath': { const p = L.breath[t.col - 1][t.row].xy; return [bx(p[0]) - 46, byy(p[1]) - 42, 92, 84, 1]; }
-    case 'finish': { const p = L.breath_finish[1]; return [bx(p[0]) - 100, byy(p[1]) - 140, 200, 280]; }
-    case 'flight': { const p = L.flight[t.row][t.j]; return [bx(p[0]) - 46, byy(p[1]) - 46, 92, 92, 1]; }
+    case 'breath': { const c = G.route.cell(t.col - 1, t.row); return [c.x, c.y, c.w, c.h]; }
+    case 'finish': { const f = G.route.finish; return [f.x, f.y, f.w, f.h]; }
+    case 'flight': { const s = G.shelf.spot(t.row, t.j); return [s.x - 4, s.y - 4, s.w + 8, s.h + 8, 1]; }
     case 'draft': { const c = L.draft[t.r][t.i]; return c ? [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX] : null; }
     case 'trow': { const c = L.tribute[String(t.i + 1)]; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
     case 'tdeck': { const c = L.tribute.Draw; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
     case 'ash': { const c = L.ash[t.c] || L.ash.wild; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
     case 'ashtile': { const c0 = DATA.tiles[t.id].colours[0]; const c = L.ash[c0] || L.ash.wild; return [bx(c[0]), byy(c[1]), c[2] * PX, c[3] * PX]; }
-    case 'omen': return [2185 + t.i * 280 - 6, 14, 272, 180];
-    case 'tilebag': { const c = L.draft[0][0]; return [bx(c[0]) - 20, byy(c[1]) - 130, 140, 70]; }
+    case 'omen': return [G.adv.x(t.i + 1) - 6, G.adv.y - 6, G.adv.w + 12, G.adv.h + 12];
+    case 'tilebag': { const c = L.draft[0][0]; return [bx(c[0]) - 20, byy(c[1]) - 100, 140, 70]; }
   }
   return null;
 }
@@ -762,7 +810,7 @@ const BONFIRE_FX = {
     const pb = showBoardOf(f.p); const b = cellBox(pb, f.g);
     if (b) {
       const tok = b.c.querySelector('.on-bow');
-      if (tok) tok.animate([{ transform: 'translate(-50%,-60px) scale(1.8) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,0) scale(1.15)', offset: .8 }, { transform: 'translate(-50%,0) scale(1)' }], { duration: 520, easing: 'cubic-bezier(.5,1.8,.4,.8)' });
+      if (tok) tok.animate([{ transform: 'translate(-50%,-150%) scale(1.8) rotate(-20deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .6 }, { transform: 'translate(-50%,-50%) scale(1.15)', offset: .8 }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 520, easing: 'cubic-bezier(.5,1.8,.4,.8)' });
       setTimeout(() => { glow(pb, b.x + b.w / 2, b.y + b.h / 2, b.w * 1.6, 'rgba(255,250,220,.95)', 900); sparks(pb, b.x + b.w / 2, b.y + b.h * 0.3, 18, { dist: 50, rise: 40 }); }, 300);
     }
     await sleep(pb ? 750 : 350);

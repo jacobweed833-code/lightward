@@ -44,7 +44,8 @@ function act(a, opts) {
 const actTitle = (acts) => acts.map(([n, q]) => tx(`${n}${q && q !== 1 && q !== '1' ? ' ' + q : ''}`)).join(' + ');
 
 // ---- pieces: painted wooden tokens with a vinyl sticker ------------------------------------------
-// kind: crew | elf | tree | sled | bulb | bow | peek | toy-<colour> | bell
+// kind: crew | elf | tree | sled | bulb | bow | peek | cheer | belief | toy-<colour> | bell
+const PLAYER_STK = ['sled', 'tree', 'bow', 'peek', 'cheer', 'belief'];
 function piece(kind, key, h, extra) {
   let wood, stk, style = h ? `--mh:${h}px;` : '', cls = 'vmeeple piece';
   const NEUTRAL = { cookie: '#B9824A', milk: 'var(--paper-hi)', wild: 'var(--brand-mustard)' };
@@ -52,7 +53,12 @@ function piece(kind, key, h, extra) {
   else if (kind === 'elf') { wood = `${AS}crew/elf_${key}_wood.webp`; stk = `${AS}crew/elf_${key}_sticker.webp`; cls += ` player-${key}`; }
   else if (kind.startsWith('toy-')) { const c = kind.slice(4); const k = STK_KEY[c] || 'wild'; wood = `${AS}stk/${k}_wood.webp`; stk = `${AS}stk/${k}_sticker.webp`; style += c === 'wild' ? '--pc:var(--brand-mustard);' : `--pc:var(--toy-${c});`; }
   else if (kind === 'bell') { wood = `${AS}stk/bell_wood.webp`; stk = `${AS}stk/bell_sticker.webp`; style += '--pc:#C89A5E;'; }
-  else { wood = `${AS}stk/${kind}_wood.webp`; stk = `${AS}stk/${kind}_sticker.webp`; if (key) cls += ` player-${key}`; else if (NEUTRAL[kind]) style += `--pc:${NEUTRAL[kind]};`; }
+  else {
+    // player pieces use the sticker recoloured to the player's colour (tools/recolor_pieces.py); Mrs. Claus's is the cherry original
+    const own = key && key !== 'isvane' && PLAYER_STK.includes(kind);
+    wood = `${AS}stk/${kind}_wood.webp`; stk = `${AS}stk/${kind}${own ? '_' + key : ''}_sticker.webp`;
+    if (key) cls += ` player-${key}`; else if (NEUTRAL[kind]) style += `--pc:${NEUTRAL[kind]};`;
+  }
   return `<span class="${cls}${extra ? ' ' + extra : ''}" style="${style}"><span class="wood" style="--sil:url(${wood})"><i class="edge"></i><i class="face"></i></span><img src="${stk}" alt="" draggable="false"></span>`;
 }
 const svgPiece = (id, key, w, h) => `<svg class="pcsvg player-${key}" viewBox="0 0 34 34" style="width:${w}px;height:${h || w}px" aria-hidden="true"><use href="#${id}"/></svg>`;
