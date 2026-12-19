@@ -109,6 +109,8 @@ C.cardNames = {
 
 // ---- interface strings (app.js) --------------------------------------------------------------
 C.ui = {
+  handPass: 'Pass the board to', handYours: 'Your move', handTheirs: 'Their move', handNow: 'Now playing',
+  animSpeed: 'Animation speed', animModes: { normal: 'Normal', fast: 'Fast', instant: 'Instant' },
   setupTitle: 'Who\u2019s on the Contingency?', begin: 'Begin', cont: 'Continue', newGame: 'New game', playOnline: 'Play online',
   setupNote: '2 to 5 crew members. Any mix of people and AI; people take turns at this screen.',
   needTwo: 'Choose at least 2 crew members.', online: 'Play online with friends\u2026',

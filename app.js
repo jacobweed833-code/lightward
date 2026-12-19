@@ -8,7 +8,10 @@
 const L = DATA.layout; const BY = 400; const PX = 100;   // BY: room above the board for the Advent calendar and the top of the Cheer Meter
 const STAGE_W = 3600, STAGE_H = BY + 2700;
 const $ = (s) => document.querySelector(s);
-const ANIM = 1.45; // all animations run at this multiple of their base length (Director/--t-scale replaces this in build phase 4)
+// all animations run at this multiple of their base length; the Director's Animation Speed scales it (Instant = 0)
+const DIR = window.DIRECTOR;
+let ANIM = 1.45 * DIR.f;
+DIR.onChange((busy) => { ANIM = 1.45 * DIR.f; document.body.classList.toggle('locked', busy); document.body.classList.toggle('anim-instant', DIR.instant); });
 { const orig = Element.prototype.animate; Element.prototype.animate = function (kf, o) { if (typeof o === 'number') o *= ANIM; else if (o && o.duration) o = Object.assign({}, o, { duration: o.duration * ANIM }); return orig.call(this, kf, o); }; }
 const C = window.THEME_COPY, F = window.FRAMES, T = window.tx;
 const { ico, piece } = F;
@@ -45,50 +48,64 @@ function onAI(ev) { const r = pendingAI[ev.data.id]; delete pendingAI[ev.data.id
 function isHuman(p) { return !S.players[p].ai; }
 function isMine(p) { return NET ? NET.mine(p) : isHuman(p); }
 function drivesAI() { return !NET || NET.isHost; }
-function step() {
+// Every state change goes engine-first, then the Director plays the screen up to it, one beat at a time:
+// choose -> render (pieces glide from where they were) -> effects in order (bow, Cheer, Elf to the Shelf,
+// presents down the chimney) -> settle render -> hand-off cue if the decider changed -> unlock -> next AI move.
+// Input is locked from the moment a choice is accepted until the screen has caught up, so a click can never
+// act on a state the player has not seen. render() is a pure function of S, so the settle render always
+// leaves the screen exactly equal to the engine, whatever was cut short.
+async function step(prevP) {
   if (!S) return;
+  const myGen = gen, job = DIR.begin();
   save(); render();
-  const myGen = gen;
   if (follow && S.pending && isMine(S.pending.p) && viewP !== S.pending.p) { viewP = S.pending.p; renderPlayers(); renderTray(); }
-  playFx().then(() => {
-    if (myGen !== gen || !S) return;
-    if (S.over) { showOver(); return; }
-    const pd = S.pending; if (!pd) return;
-    if (!isHuman(pd.p) && drivesAI()) runAI();
-  });
+  await playFx();
+  if (myGen !== gen || !DIR.owns(job) || !S) return;
+  render();   // settle: the screen now matches the engine exactly
+  if (S.over) { DIR.end(job); showOver(); return; }
+  const pd = S.pending; if (!pd) { DIR.end(job); return; }
+  if (prevP !== undefined && prevP !== null && pd.p !== prevP) {
+    await DIR.beat('hold');                       // a breath on the finished move before the turn passes
+    if (myGen !== gen || !DIR.owns(job)) return;
+    await handoff(pd.p, prevP);
+    if (myGen !== gen || !DIR.owns(job)) return;
+  }
+  DIR.end(job);
+  if (!isHuman(pd.p) && drivesAI()) runAI();
 }
+// gen marks a timeline; a new game, undo or a remote rebuild starts a new one and cancels the old choreography
+function bump() { gen++; aiBusy = false; DIR.cancel(); clearPreview(); }
 async function runAI() {
   if (aiBusy) return; aiBusy = true;
-  const myGen = gen;
-  const delay = +$('#speed').value;
-  while (S && !S.over && S.pending && !isHuman(S.pending.p) && myGen === gen) {
-    const t0 = performance.now();
-    const p = S.pending.p;
-    renderPrompt();
-    const r = await askAI(S, S.players[p].ai);
-    if (myGen !== gen) break;
-    const wait = Math.max(0, delay - (performance.now() - t0));
-    if (wait) await new Promise((res) => setTimeout(res, wait));
-    if (myGen !== gen) break;
-    const i = Math.min(r.i, S.pending.opts.length - 1);
-    LW.choose(S, i); if (NET) NET.record(i, -1);
-    save(); render();
-    await playFx();
-  }
+  const myGen = gen, job = DIR.begin();
+  if (!S || S.over || !S.pending || isHuman(S.pending.p)) { aiBusy = false; DIR.end(job); return; }
+  const p = S.pending.p, t0 = performance.now();
+  renderPrompt(); markActing(p);
+  const r = await askAI(S, S.players[p].ai);
+  if (myGen !== gen || !DIR.owns(job) || !S.pending || S.pending.p !== p) { aiBusy = false; return; }
+  const i = Math.min(r.i, S.pending.opts.length - 1);
+  await previewPick(p, S.pending.opts[i], t0);   // show what they picked, then make the move
+  if (myGen !== gen || !DIR.owns(job)) { aiBusy = false; return; }
+  clearPreview();
+  LW.choose(S, i); if (NET) NET.record(i, -1);
   aiBusy = false;
-  if (myGen === gen) step();
+  step(p);
 }
 let gen = 0;
+const STATS = { accepted: 0, refused: 0 };
 function humanChoose(i) {
-  if (!S || !S.pending || !isMine(S.pending.p)) return;
-  if (NET) { const p = S.pending.p; LW.choose(S, i); NET.record(i, p); hlTarget = null; step(); return; }
+  // refuse while the screen is still catching up, and anything that is not a live option of the live decision
+  if (!S || !S.pending || !isMine(S.pending.p) || DIR.busy || !(i >= 0 && i < S.pending.opts.length)) { STATS.refused++; return; }
+  STATS.accepted++;
+  const p = S.pending.p;
+  if (NET) { LW.choose(S, i); NET.record(i, p); hlTarget = null; step(p); return; }
   hist.push(JSON.stringify(S)); if (hist.length > 400) hist.shift();
-  LW.choose(S, i); hlTarget = null; step();
+  LW.choose(S, i); hlTarget = null; step(p);
 }
 function undo() {
   if (NET) { NET.undo(); return; }
   if (!hist.length) return;
-  gen++; aiBusy = false;
+  bump();
   S = JSON.parse(hist.pop()); fxSeen = S.fxSeq || 0; hideDice(true); resetDiff();
   hlTarget = null; step();
 }
@@ -125,7 +142,7 @@ function showSetup() {
     if (ps.length < 2) { alertMsg(C.ui.needTwo); return; }
     m.classList.remove('on');
     netLeave();
-    gen++; hist = [];
+    bump(); hist = [];
     S = LW.newGame({ seed: (Math.random() * 1e9) | 0, players: ps }); fxSeen = 0; hideDice(true); resetDiff(); staticKey = '';
     viewP = Math.max(0, S.players.findIndex((P) => !P.ai));
     pendingFit = true; step();
@@ -212,8 +229,11 @@ const zLetter = (id) => () => F.letterHTML(id);
 const zTile = (id, cell, key) => () => F.tileHTML(id, cell, key);
 
 // ------------------------------------------------------------------ rendering
+let renderedSig = '';
+const sigOf = (st) => st ? `${st.log.length}|${st.fxSeq || 0}|${st.turnNo}|${st.phase}|${st.pending ? st.pending.p + ':' + st.pending.prompt + ':' + st.pending.opts.length : '-'}` : '';
 function render() {
   if (!S) return;
+  renderedSig = sigOf(S);
   if (window.MUSIC) MUSIC.setMood(S.over ? 'end' : ({ omen: 'weaver', yearEnd: 'weaver', consumption: 'consumption', draft: 'consumption', replenish: 'consumption' })[S.phase] || 'bonfire');
   document.body.classList.toggle('my-turn', !!myDecision());
   autoTray();
@@ -784,6 +804,7 @@ function showBoardOf(p) {
 // a flue's box in the player board's own coordinates
 function cellBox(pb, g) { const c = pb && pb.querySelector(`.cell[data-g="${g}"]`); if (!c) return null; const a = pb.getBoundingClientRect(), b = c.getBoundingClientRect(); return { c, x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }; }
 function sparks(parent, x, y, n, opts) {
+  if (!ANIM) return;
   opts = opts || {};
   for (let i = 0; i < n; i++) {
     const s = el('div', 'spark'); const sz = (opts.size || 6) * (0.5 + Math.random());
@@ -795,11 +816,13 @@ function sparks(parent, x, y, n, opts) {
   }
 }
 function glow(parent, x, y, size, col, dur) {
+  if (!ANIM) return;
   const g = el('div', 'fxglow'); Object.assign(g.style, { left: x + 'px', top: y + 'px', width: size + 'px', height: size + 'px', background: `radial-gradient(circle, ${col} 0%, rgba(254,229,71,.45) 35%, rgba(254,229,71,0) 70%)` });
   parent.appendChild(g);
   g.animate([{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.1)', opacity: 1, offset: .25 }, { transform: 'translate(-50%,-50%) scale(1.5)', opacity: 0 }], { duration: dur, easing: 'ease-out' }).onfinish = () => g.remove();
 }
 function floatText(parent, x, y, html, cls) {
+  if (!ANIM) return;
   const t = el('div', 'fxtext ' + (cls || ''), html); Object.assign(t.style, { left: x + 'px', top: y + 'px' }); parent.appendChild(t);
   t.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-90%) scale(1.15)', opacity: 1, offset: .2 }, { transform: 'translate(-50%,-220%) scale(1)', opacity: 0 }], { duration: 1500, easing: 'ease-out' }).onfinish = () => t.remove();
 }
@@ -913,6 +936,47 @@ const BONFIRE_FX = {
   },
 };
 
+// ------------------------------------------------------------------ turn choreography: who is acting, what they picked, whose turn is next
+function markActing(p) { document.querySelectorAll('#rail .chip').forEach((c) => c.classList.toggle('acting', +c.dataset.p === p)); }
+function clearPreview() {
+  document.querySelectorAll('.aipick').forEach((e) => (e.classList.contains('ring') ? e.remove() : e.classList.remove('aipick')));
+  const t = $('#aisay'); if (t) t.classList.remove('on');
+  document.querySelectorAll('#rail .chip.acting').forEach((c) => c.classList.remove('acting'));
+}
+// an opponent's (or AI's) pick is shown before it happens: their chip lights, the chosen location / space /
+// present / card gets a ring in their colour, and a tag says what they chose. Then one beat, then the move.
+async function previewPick(p, o, t0) {
+  markActing(p);
+  if (DIR.instant || !o) return;
+  let ringed = false;
+  const r = o.target && boardRect(o.target);
+  if (r) { const ring = el('div', `ring aipick ${pcls(p)}`); Object.assign(ring.style, { left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px' }); if (r[4]) ring.classList.add('round'); $('#layer').appendChild(ring); ringed = true; }
+  const t = o.target; const k = t && (t.k === 'space' ? 'g' + t.g : t.k === 'vslot' ? 'v' + t.s : t.k === 'nest' ? 'nest' : null);
+  if (k) document.querySelectorAll(`#tray [data-hk="${k}"]`).forEach((e) => { e.classList.add('aipick'); ringed = true; });
+  let say = $('#aisay'); if (!say) { say = el('div'); say.id = 'aisay'; $('#app').appendChild(say); }
+  const txt = T(o.label); say.className = pcls(p);
+  say.innerHTML = `<span class="por">${piece('crew', S.players[p].key, 34)}</span><b>${esc(pname(p))}</b><span>${esc(txt.length > 90 ? txt.slice(0, 88) + '…' : txt)}</span>`;
+  void say.offsetWidth; say.classList.add('on');
+  const spent = performance.now() - (t0 || performance.now());
+  await DIR.wait(Math.max(DIR.ms('think') - spent, ringed ? DIR.ms('beat') : 0));
+}
+// the turn hand-off: a ribbon drops in at the top with the next player's piece, then lifts away on its own
+async function handoff(p, prevP) {
+  if (DIR.instant || !S || !S.players[p]) return;
+  const humans = S.players.filter((P) => !P.ai).length;
+  const mine = isMine(p);
+  const label = mine ? (!NET && humans > 1 ? C.ui.handPass : C.ui.handYours) : NET && !S.players[p].ai ? C.ui.handTheirs : C.ui.handNow;
+  let b = $('#handoff'); if (!b) { b = el('div'); b.id = 'handoff'; $('#app').appendChild(b); }
+  b.className = `${pcls(p)}${mine ? ' mine' : ''}`;
+  b.innerHTML = `<span class="tail l"></span><span class="por">${piece('crew', S.players[p].key, 58)}</span><span class="tx"><small>${esc(label)}</small><b>${esc(pname(p))}</b></span><span class="tail r"></span>`;
+  const dur = mine ? DIR.ms('hand') : DIR.ms('handAI');
+  b.getAnimations().forEach((a) => a.cancel());
+  b.animate([{ transform: 'translate(-50%,-140%) rotate(-3deg)', opacity: 0 }, { transform: 'translate(-50%,0) rotate(-1deg)', opacity: 1, offset: .18 }, { transform: 'translate(-50%,0) rotate(-1deg)', opacity: 1, offset: .78 }, { transform: 'translate(-50%,-140%) rotate(1deg)', opacity: 0 }], { duration: dur / ANIM, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+  if (mine) SFX.play('chime');
+  markActing(p);
+  await DIR.wait(dur * 0.55);   // play resumes while the ribbon lifts away
+}
+
 // ------------------------------------------------------------------ dice (the Claw Machine)
 let fxSeen = 0;
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -937,10 +1001,13 @@ async function playFx() {
   if (!S || !S.fx) return;
   const list = S.fx.filter((f) => f.id > fxSeen).sort((a, b) => a.id - b.id);
   if (!list.length) return;
-  skipFx = false;
+  skipFx = false; const tok = DIR.token;
   for (const f of list) {
+    if (tok !== DIR.token) return;   // cancelled: the newer timeline replays from its own state
     fxSeen = f.id;
+    if (DIR.instant && f.k !== 'roll' && f.k !== 'reroll' && f.k !== 'result') continue;
     if (BONFIRE_FX[f.k]) { await BONFIRE_FX[f.k](f); continue; }
+    if (DIR.instant) { hideDice(true); continue; }
     const d = diceBox(); d.classList.remove('gone'); d.classList.add('on');
     if (f.k === 'roll') {
       d.querySelector('.dhead').innerHTML = `${ico('Bone-dice')} <b class="${pcls(f.p)}">${esc(pname(f.p))}</b> bets <b>${f.bet}</b> ${ico('Glims')} at the Claw Machine · needs <b>${f.need}+</b>${f.plus ? ' (+1)' : ''}`;
@@ -974,7 +1041,7 @@ function renderPlayers() {
     const f = proj[p]; const lead = f.total === best && proj.filter((g) => g.total === best).length < S.players.length;
     const lan = S.locs.filter((x) => x.lantern === p).length;
     const onb = S.locs.reduce((a, x) => a + x.gw[p], 0);
-    const d = el('button', `chip ${pcls(p)}${p === viewP ? ' sel' : ''}${S.pending && S.pending.p === p ? ' turn' : ''}`);
+    const d = el('button', `chip ${pcls(p)}${p === viewP ? ' sel' : ''}${S.pending && S.pending.p === p ? ' turn' : ''}`); d.dataset.p = p;
     d.title = `${S.over ? 'Final score' : 'Score if Christmas came now'}: ${f.favour} Cheer${f.lanterns ? ` (incl. ${f.lanterns} for Trees)` : ''} + ${f.tribute} Belief${f.sets ? ` (incl. ${f.sets} for letter sets)` : ''}${f.commissions ? `, −${f.commissions} broken Pinky Promises` : ''}. The higher pile (${f.halved === 'favour' ? 'Cheer' : 'Belief'}) counts half.`;
     const who = P.ai ? 'AI · ' + P.ai : NET ? (NET.mine(p) ? 'you' : esc(NET.who(p))) : 'you';
     d.innerHTML = `<span class="por">${piece('crew', P.key, 50)}</span>
@@ -1115,16 +1182,57 @@ function renderTray() {
   animateDiff(wrap, 'chairs' + p);
 }
 
+// Nightly log: one short line per event, tagged and coloured by character, in the game's own words.
+// Hovering a line that names a place lights that place on the board.
+const LOG_AREAS = [
+  [/Elves? on the Shelf|\bShelf\b/, () => [G.shelf.x0 - 20, G.shelf.y0 - 110, 3 * G.shelf.gap, 270]],
+  [/Sleigh Route|\bsled\b|Sleigh Barn|tailwind/i, () => { const A = G.arch; return [A.cx - A.ro - 50, A.cy - A.ro - 50, 2 * A.ro + 100, A.ro + 50 - A.ri * 0.62]; }],
+  [/Gift Table/, () => [G.draft.x0 - 80, G.draft.y0 - 80, 5 * (G.draft.s + G.draft.gap) + 90, 3 * (G.draft.s + G.draft.gap) + 90]],
+  [/Re-Gift Bin|down the chimney/i, () => [G.ash.x0 - 10, G.ash.y0 - 40, 5 * (G.ash.w + G.ash.gap) + 10, G.ash.h + 50]],
+  [/Letters? to Santa|\bletters?\b/i, () => [G.trib.x0 - 10, G.trib.y0 - 80, 3 * (G.trib.w + G.trib.gap) + 10, 2 * (G.trib.h + G.trib.gap) + 80]],
+  [/Cheer Meter/, () => [G.meter.cx - G.meter.FR, G.meter.cy - G.meter.FR, 2 * G.meter.FR, 2 * G.meter.FR]],
+  [/Advent/, () => [G.count.x - 10, G.adv.y - 14, G.adv.x(6) - G.count.x + 20, G.adv.h + 28]],
+  [/Mall Santa|Santa Chair/, () => [VIS.x, VIS.y, VIS.w, VIS.h]],
+];
+function logRef(t) {
+  for (let i = 0; i < S.locs.length; i++) { const n = C.locations[S.locs[i].loc]; if (n && t.includes(n)) return { rect: boardRect({ k: 'loc', i }), name: n }; }
+  for (const [re, fn] of LOG_AREAS) { const m = t.match(re); if (m) return { rect: fn(), name: m[0] }; }
+  return null;
+}
+let logKey = '';
 function renderLog() {
-  const box = $('#log'); const atBottom = !box.dataset.manual || box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
+  const box = $('#log'); const lg = S.log.slice(-300);
+  const key = S.log.length + '|' + (lg.length ? lg[lg.length - 1].text : '') + '|' + S.players.length;
+  if (key === logKey) return; logKey = key;
+  const atBottom = !box.dataset.manual || box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
   box.innerHTML = '';
-  for (const l of S.log.slice(-300)) {
-    const d = el('div', /^— Year \d+ —$/.test(l.text) ? 'yr' : /^— /.test(l.text) ? 'ph' : '', tesc(l.text));
-    if (l.p !== null && l.p !== undefined && S.players[l.p]) d.classList.add(pcls(l.p));
+  for (const l of lg) {
+    const raw = T(l.text);
+    if (/^— /.test(l.text)) { box.appendChild(el('div', /^— Year \d+ —$/.test(l.text) ? 'yr' : 'ph', esc(raw.replace(/^—\s*|\s*—$/g, '')))); continue; }
+    const who = l.p !== null && l.p !== undefined && S.players[l.p] ? l.p : null;
+    let rest = raw, poss = '';
+    if (who !== null) { const nmx = pname(who); if (rest.startsWith(nmx)) { rest = rest.slice(nmx.length); const m = rest.match(/^\s*[’']s\b/); if (m) { poss = '’s'; rest = rest.slice(m[0].length); } rest = rest.replace(/^[\s:,]+/, ''); } }
+    rest = rest.replace(/\s+/g, ' ').replace(/\.$/, '');
+    const short = rest.length > 92 ? rest.slice(0, 90).replace(/[\s,;:]+\S*$/, '') + '…' : rest;
+    const ref = logRef(raw);
+    let body = esc(short);
+    if (ref) body = body.replace(esc(ref.name), `<em>${esc(ref.name)}</em>`);
+    const d = el('div', 'le' + (who !== null ? ' ' + pcls(who) : ' sys') + (ref ? ' ref' : ''), (who !== null ? `<span class="who">${piece('crew', S.players[who].key, 22)}<b>${esc(pname(who))}${poss}</b></span>` : '') + `<span class="tx">${body}</span>`);
+    if (short !== rest) d.title = rest;
+    if (ref && ref.rect) d.dataset.ref = ref.rect.slice(0, 4).join(',');
     box.appendChild(d);
   }
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
+{ const box = $('#log'); let spot = null;
+  const off = () => { if (spot) { spot.remove(); spot = null; } };
+  box.addEventListener('mouseover', (e) => {
+    const d = e.target.closest('.le.ref'); if (!d || !d.dataset.ref) { off(); return; }
+    const [x, y, w, h] = d.dataset.ref.split(',').map(Number); off();
+    const cls = [...d.classList].find((c) => c.startsWith('player-')) || '';
+    spot = el('div', `logspot ${cls}`); Object.assign(spot.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' }); $('#static').appendChild(spot);   // the static layer survives re-renders
+  });
+  box.addEventListener('mouseleave', off); }
 
 // ------------------------------------------------------------------ online workshops (tables)
 // One db document per table: games/<code> = { status, host, seed, seats:[{char, kind:'player'|'ai', ai, uid}], moves:[[option, seat or -1 for AI]], created }.
@@ -1304,26 +1412,27 @@ async function netResume(id) {
       while (k >= 0 && local[k][1] === -1) k--;
       if (k < 0 || !NET.mine(local[k][1])) { flashMsg('You can undo your own last decision only until another player has made one.'); return; }
       local = local.slice(0, k);
-      const { st } = rebuild(local); S = st; gen++; aiBusy = false; fxSeen = S.fxSeq || 0; hideDice(true); resetDiff(); hlTarget = null;
+      const { st } = rebuild(local); S = st; bump(); fxSeen = S.fxSeq || 0; hideDice(true); resetDiff(); hlTarget = null;
       unacked++; flush(); step();
     },
     close() { if (unsub) unsub(); },
   };
   const r0 = rebuild(decMoves(g0.moves)); local = r0.ok; S = r0.st; fxSeen = S.fxSeq || 0; resetDiff(); hist = []; staticKey = '';
   viewP = Math.max(0, g0.seats.findIndex((t) => t.uid === me));
-  gen++; pendingFit = true; step();
+  bump(); pendingFit = true; step();
   const unsub = doc.onSnapshot((snap) => {
     if (!snap.exists || !NET || NET.id !== id) return;
     const moves = decMoves(snap.data().moves);
     const same = (a, b, n) => { for (let k = 0; k < n; k++) if (a[k][0] !== b[k][0] || a[k][1] !== b[k][1]) return false; return true; };
     if (moves.length >= local.length && same(moves, local, local.length)) {
       if (moves.length === local.length) return;
+      const prevP = S.pending ? S.pending.p : null;
       for (const m of moves.slice(local.length)) { if (!S.pending || S.over) break; LW.choose(S, Math.min(m[0], S.pending.opts.length - 1)); local.push(m); }
-      gen++; aiBusy = false; step();
+      bump(); step(prevP);
     } else if (moves.length < local.length && same(local, moves, moves.length) && (writing || unacked)) {
       return;
     } else {
-      const { st, ok } = rebuild(moves); S = st; local = ok; gen++; aiBusy = false; fxSeen = S.fxSeq || 0; hideDice(true); resetDiff(); hlTarget = null; step();
+      const { st, ok } = rebuild(moves); S = st; local = ok; bump(); fxSeen = S.fxSeq || 0; hideDice(true); resetDiff(); hlTarget = null; step();
     }
   }, () => flashMsg('Lost the connection to the workshop; reload to reconnect.'));
 }
@@ -1343,11 +1452,11 @@ function initHud() {
 }
 initHud();
 $('#btnUndo').onclick = undo;
-{ const sel = $('#speed'); const pips = document.querySelectorAll('.speedctl .pip'); const sync = () => pips.forEach((b) => b.classList.toggle('on', b.dataset.v === sel.value));
-  try { const v = localStorage.getItem('lightward-speed'); if (v) sel.value = v; } catch (e) {}
-  pips.forEach((b) => { b.onclick = () => { sel.value = b.dataset.v; try { localStorage.setItem('lightward-speed', sel.value); } catch (e) {} sync(); }; }); sync(); }
+// Animation Speed: Normal / Fast / Instant. Changing it mid-move only changes how long the remaining beats take.
+{ const pips = document.querySelectorAll('.speedctl .pip'); const sync = () => pips.forEach((b) => { const on = b.dataset.v === DIR.mode; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  pips.forEach((b) => { b.onclick = () => { DIR.setMode(b.dataset.v); sync(); }; }); sync(); document.body.classList.toggle('anim-instant', DIR.instant); }
 $('#log').addEventListener('wheel', () => { const b = $('#log'); b.dataset.manual = (b.scrollTop + b.clientHeight < b.scrollHeight - 40) ? '1' : ''; });
-$('#btnNew').onclick = () => { drawer('#settings', false); gen++; showSetup(); };
+$('#btnNew').onclick = () => { drawer('#settings', false); bump(); showSetup(); };
 $('#btnZoomFit').onclick = () => smoothFit();
 { const b = $('#btnSound'), v = $('#vol'), fo = $('#follow');
   const upd = () => { b.innerHTML = ico(SFX.muted ? 'ui-soundx' : 'ui-sound', { line: true, mono: true }); b.classList.toggle('off', SFX.muted); b.title = SFX.muted ? 'Sound effects are off: click to turn them on' : 'Sound effects are on: click to turn them off'; };
@@ -1364,5 +1473,5 @@ setTimeout(() => {
   if (onlineId) { netResume(onlineId); return; }
   if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); titleBoot = true; render(); fitBoard(); showTitle({ resume: true }); } else showTitle();
 }, 50);
-window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray };
+window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, director: DIR, get inSync() { return renderedSig === sigOf(S); } };
 })();

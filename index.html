@@ -52,9 +52,8 @@
   <aside id="drawer-rules" class="drawer right"><div class="dh"><b>How to play</b><button class="x" title="Close">✕</button></div><div id="rules"></div></aside>
   <div id="settings" class="popover drawer">
     <div class="dh"><b>Settings</b><button class="x" title="Close">✕</button></div>
-    <div class="row speedctl"><span class="cl">AI speed</span>
-      <select id="speed" hidden><option value="1600">Slow</option><option value="300" selected>Normal</option><option value="60">Fast</option></select>
-      <button class="pip" data-v="1600">Slow</button><button class="pip" data-v="300">Normal</button><button class="pip" data-v="60">Fast</button></div>
+    <div class="row speedctl" role="radiogroup" aria-label="Animation speed"><span class="cl">Animation speed</span>
+      <button class="pip" data-v="normal" role="radio">Normal</button><button class="pip" data-v="fast" role="radio">Fast</button><button class="pip" data-v="instant" role="radio">Instant</button></div>
     <label class="row"><input type="checkbox" id="follow"> Follow the action (show each player's board as they act)</label>
     <label class="row"><span class="cl">Music</span><input type="range" id="mvol" min="0" max="1" step="0.05"></label>
     <label class="row"><span class="cl">Sound</span><input type="range" id="vol" min="0" max="1" step="0.05"></label>
@@ -80,6 +79,7 @@ window.claude = { use: (n) => window.__lwReady.then((x) => (n === 'db' ? x.db : 
 <script src="theme/copy.js"></script>
 <script src="theme/tx.js"></script>
 <script src="theme/frames.js"></script>
+<script src="theme/director.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
