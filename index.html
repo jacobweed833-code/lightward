@@ -2,43 +2,65 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Lightward</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="a/ic/Lantern.png">
+<title>The Claus Contingency</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="The Claus Contingency: Santa's missing. Christmas is still on. A board game for 2 to 5 players.">
+<meta name="theme-color" content="#22503B">
+<link rel="icon" href="assets/stk/bulb_sticker.webp">
+<link rel="preload" href="fonts/Jost-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Shrikhand-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="theme/tokens.css">
+<link rel="stylesheet" href="theme/icon-colours.css">
+<link rel="stylesheet" href="theme/frames.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app">
-  <header id="top">
-    <div class="brand"><img class="wl" src="a/ui/wingL.png" alt=""><span>LIGHTWARD</span><img class="wr" src="a/ui/wingR.png" alt=""></div>
-    <div id="status"></div>
-    <div class="spacer"></div>
-    <div class="ctl speedctl" title="How quickly AI players move"><span class="cl">AI</span>
-      <select id="speed"><option value="1600">Slow</option><option value="300" selected>Normal</option><option value="60">Fast</option></select>
-      <button class="pip" data-v="1600" title="Slow">●</button><button class="pip" data-v="300" title="Normal">●●</button><button class="pip" data-v="60" title="Fast">●●●</button></div>
-    <span class="sep"></span>
-    <label class="seal tog" title="Follow turns: show each player's Bonfire as they act"><input type="checkbox" id="follow"><img src="a/ui/s_follow.png" alt="Follow turns"></label>
-    <label class="seal tog" title="Boards on table: lay the player boards beside the main board"><input type="checkbox" id="tableMode"><img src="a/ui/s_table.png" alt="Boards on table"></label>
-    <span class="sep"></span>
-    <button id="btnMusic" class="seal" title="Music"><img src="a/ui/s_music.png" alt="Music"></button><input type="range" id="mvol" class="thread" min="0" max="1" step="0.05" title="Music volume">
-    <button id="btnSound" class="seal" title="Sound effects"><img src="a/ui/s_sound.png" alt="Sound"></button><input type="range" id="vol" class="thread" min="0" max="1" step="0.05" title="Sound effects volume">
-    <span class="sep"></span>
-    <button id="btnMine" class="seal" title="My board: zoom to your player board (or double-click any board)"><img src="a/ui/s_mine.png" alt="My board"></button>
-    <button id="btnZoomFit" class="seal" title="Fit table: show the whole table"><img src="a/ui/s_fit.png" alt="Fit table"></button>
-    <button id="btnUndo" class="slab" title="Undo your last decision"><img src="a/ui/s_undo.png" alt="">Undo</button>
-    <button id="btnNew" class="slab" title="Start a new game"><img src="a/ui/s_new.png" alt="">New game</button>
+<script src="theme/sprites.js"></script>
+<div id="app" class="cloth">
+  <!-- layer 0: the tablecloth (body); layer 1: the board and its pieces; layer 2: the HUD and trays -->
+  <div id="boardwrap"><div id="stage">
+    <div id="boardbase"></div>
+    <div id="static"></div>
+    <div id="layer"></div>
+  </div></div>
+
+  <header id="hud">
+    <button id="hudlogo" class="brand" title="Title screen"></button>
+    <div id="status" aria-live="polite"></div>
+    <div class="tools">
+      <button id="btnUndo" class="tool" title="Undo your last decision" data-ico="ui-undo"><span>Undo</span></button>
+      <button id="btnZoomFit" class="tool" title="Fit the board to the screen" data-ico="ui-fit"></button>
+      <button id="btnMusic" class="tool" title="Music"></button>
+      <button id="btnSound" class="tool" title="Sound effects"></button>
+      <span class="sep"></span>
+      <button class="tool" data-drawer="#drawer-log" title="Nightly log" data-ico="Draw_Tribute_card"></button>
+      <button class="tool" data-drawer="#drawer-rules" title="How to play" data-ico="Any"></button>
+      <button class="tool" data-drawer="#settings" title="Settings" data-ico="ui-speed"></button>
+    </div>
   </header>
-  <main id="main">
-    <section id="table">
-      <div id="boardwrap"><div id="stage"><img id="boardimg" src="a/board.jpg" alt=""><div id="layer"></div><div id="mats"></div></div></div>
-      <div id="playerArea"></div>
-    </section>
-    <aside id="side">
-      <div id="prompt"></div>
-      <div id="players"></div>
-      <div id="logwrap"><div class="h">Game log</div><div id="log"></div></div>
-    </aside>
-  </main>
+
+  <aside id="rail" aria-label="The crew"></aside>
+
+  <section id="decide" aria-label="Your decision"><div id="prompt"></div></section>
+
+  <section id="tray" aria-label="Player board">
+    <div id="trayhead"></div>
+    <div id="traybody"><div id="pbwrap"></div><div id="hand"></div></div>
+  </section>
+
+  <aside id="drawer-log" class="drawer left"><div class="dh"><b>Nightly log</b><button class="x" title="Close">✕</button></div><div id="log"></div></aside>
+  <aside id="drawer-rules" class="drawer right"><div class="dh"><b>How to play</b><button class="x" title="Close">✕</button></div><div id="rules"></div></aside>
+  <div id="settings" class="popover drawer">
+    <div class="dh"><b>Settings</b><button class="x" title="Close">✕</button></div>
+    <div class="row speedctl"><span class="cl">AI speed</span>
+      <select id="speed" hidden><option value="1600">Slow</option><option value="300" selected>Normal</option><option value="60">Fast</option></select>
+      <button class="pip" data-v="1600">Slow</button><button class="pip" data-v="300">Normal</button><button class="pip" data-v="60">Fast</button></div>
+    <label class="row"><input type="checkbox" id="follow"> Follow the action (show each player's board as they act)</label>
+    <label class="row"><span class="cl">Music</span><input type="range" id="mvol" min="0" max="1" step="0.05"></label>
+    <label class="row"><span class="cl">Sound</span><input type="range" id="vol" min="0" max="1" step="0.05"></label>
+    <button id="btnNew" class="go">New game</button>
+  </div>
+
   <div id="zoom"></div>
   <div id="setup" class="modal"></div>
   <div id="over" class="modal"></div>
@@ -50,14 +72,14 @@ window.__lwReady = new Promise((r) => { window.__lwResolve = r; });
 window.claude = { use: (n) => window.__lwReady.then((x) => (n === 'db' ? x.db : n === 'user' ? x.user : null)) };
 </script>
 <script src="fb-bundle.js"></script>
-<script src="pack-misc.js"></script>
-<script src="pack-cards.js"></script>
-<script src="pack-tiles.js"></script>
 <script src="sfx.js"></script>
 <script src="music.js"></script>
 <script src="data.js"></script>
 <script src="engine.js"></script>
 <script src="ai.js"></script>
+<script src="theme/copy.js"></script>
+<script src="theme/tx.js"></script>
+<script src="theme/frames.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

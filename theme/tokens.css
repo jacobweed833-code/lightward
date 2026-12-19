@@ -1,0 +1,157 @@
+/* ==========================================================================
+   THE CLAUS CONTINGENCY · Design tokens · draft 1 (18 Dec 2026)
+   Pulled from the three reference prints (tree/ornament print, peacock-blue
+   ornament sheet, bakery scene). Every swatch below was sampled from them or
+   nudged for contrast. Nothing in the game reads this file until build
+   phase 2; it only declares custom properties.
+
+   Colour rules
+   1. Players and Toys are two families. Within each family every pair stays
+      distinct for normal vision, deuteranopia and protanopia
+      (CIEDE2000 min ΔE: players 24.5 / 18.4 / 20.8, toys 29.2 / 24.4 / 23.0;
+      checked with tools/palette_check.py, Machado 2009 CVD matrices).
+   2. Between the families, colour alone is NOT enough under CVD (cherry vs
+      avocado collapse for deutans). Players are therefore always SOLID
+      MEEPLE SILHOUETTES with an ink keyline; Toys are always ICON TOKENS
+      (bear / doll / train / robot) on a round glass "ornament" disc.
+      Shape carries the meaning and colour confirms it.
+   3. Several swatches fall below 3:1 against paper (lemon is 1.2:1). Any
+      text or thin line in a family colour uses its `-ink` variant, and every
+      token has the 1.5px ink keyline.
+   ========================================================================== */
+
+/* ---------- Fonts (all SIL OFL, self-hosted woff2 from @fontsource) -------
+   Display : "Shrikhand"         – retro brush display, banners and big numbers
+   UI      : "Jost"              – Futura-lineage geometric sans, 400/500/700
+   Story   : "Libre Caslon Text" – Golden-Book storybook serif for flavour text
+   Logotype: hand-coded SVG (theme/logo.svg). Not a font, so the off-kilter
+             Saul Bass cut-paper lettering stays exactly as drawn.           */
+@font-face { font-family: 'Shrikhand'; src: url(../fonts/Shrikhand-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Jost'; src: url(../fonts/Jost-Variable.woff2) format('woff2'); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: 'Libre Caslon Text'; src: url(../fonts/LibreCaslonText-Italic.woff2) format('woff2'); font-style: italic; font-weight: 400; font-display: swap; }
+
+:root {
+  /* ---------------- Paper & ink (grounds) ---------------- */
+  --paper:            #F4ECD6;  /* warm cream stock: main ground            */
+  --paper-hi:         #FBF6E8;  /* card faces, highlights                   */
+  --paper-lo:         #E8DCBC;  /* recessed wells, empty slots              */
+  --paper-shadow:     #CDBB92;  /* printed shadow tint                      */
+  --ink:              #24272C;  /* keyline / body text (12.7:1 on paper)    */
+  --ink-soft:         #4A4A48;  /* secondary text (≥7:1)                    */
+  --ink-faint:        #6E6658;  /* captions, disabled (≥4.5:1)              */
+
+  /* ---------------- Signature brand colours ----------------
+     Used for chrome, the logo and decoration; NOT for game identity. */
+  --brand-cherry:     #D9363A;  /* candy-cane red (reference 2)             */
+  --brand-peacock:    #01709D;  /* ornament-sheet blue (reference 2)        */
+  --brand-chartreuse: #BBCF57;  /* tree green (reference 1)                 */
+  --brand-lemon:      #FEE547;  /* bulb/flame yellow (references 1, 3)      */
+  --brand-bubblegum:  #F0B7C4;  /* bakery wall pink (reference 3)           */
+  --brand-mustard:    #D9A520;
+  --brand-cocoa:      #8D5A4B;  /* gingerbread (reference 3)                */
+  --brand-snow:       #FFFFFF;
+
+  /* ---------------- Player colours (painted-wood family) ----------------
+     Keyed by internal CHARS key; the display name lives in copy.js.        */
+  --player-isvane:    #D23A30;  --player-isvane-ink:  #A8241D;  /* Mrs. Claus · Cherry      */
+  --player-gorrund:   #8DB4D2;  --player-gorrund-ink: #3D6F95;  /* The Snowman · Frost Blue */
+  --player-wennick:   #E0A526;  --player-wennick-ink: #8A5F06;  /* The Reindeer · Caramel   */
+  --player-ezrun:     #24272C;  --player-ezrun-ink:   #24272C;  /* The Penguin · Ink        */
+  --player-sallow:    #7FA48A;  --player-sallow-ink:  #3F6A4C;  /* Gareth · Cardigan Sage   */
+
+  /* ---------------- Toy colours (glass-ornament family) ----------------
+     Keyed by internal colour key. Also used for suits and regions.          */
+  --toy-rose:         #EE93AA;  --toy-rose-ink:    #B2405F;  /* Teddy Bears · Bubblegum (2)  */
+  --toy-violet:       #F3DC4A;  --toy-violet-ink:  #776200;  /* Dolls · Lemon Drop (3)       */
+  --toy-ivory:        #6F8A26;  --toy-ivory-ink:   #4C6213;  /* Train Sets · Avocado (5)     */
+  --toy-teal:         #0B6F98;  --toy-teal-ink:    #07506F;  /* Tin Robots · Peacock (7)     */
+  --toy-wild:         conic-gradient(var(--toy-rose) 0 25%, var(--toy-violet) 0 50%, var(--toy-ivory) 0 75%, var(--toy-teal) 0);
+  --tile-grey:        #B9AE98;  /* plain brown-paper presents: no toy         */
+
+  /* ---------------- Score / state semantics ---------------- */
+  --cheer:            var(--brand-cherry);   /* Favour                         */
+  --belief:           var(--brand-peacock);  /* Tribute                        */
+  --cookie:           #C98A4B;               /* Glims                          */
+  --milk:             #FBF6E8;               /* Wax (with ink keyline)         */
+  --nice:             #3F8E58;               /* boon                           */
+  --naughty:          #2A2A2A;               /* bane (coal)                    */
+  --focus:            var(--brand-peacock);
+  --legal:            var(--brand-lemon);    /* clickable-target glow          */
+
+  /* C9 bulb string (score track): cycles in this order */
+  --bulb-1: #D9363A; --bulb-2: #1F8A4C; --bulb-3: #F2B51C; --bulb-4: #0B6F98; --bulb-5: #E86FA0;
+  --bulb-off: #6B6458;
+
+  /* ---------------- Typography ---------------- */
+  --font-display: 'Shrikhand', 'Cooper Black', Georgia, serif;
+  --font-ui:      'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+  --font-story:   'Libre Caslon Text', Georgia, serif;
+  --font-num:     'Jost', system-ui, sans-serif;  /* use with tabular-nums */
+
+  --fs-xs: 12px; --fs-s: 14px; --fs-m: 16px; --fs-l: 20px; --fs-xl: 28px; --fs-xxl: 44px; --fs-hero: clamp(48px, 7vw, 104px);
+  --lh-tight: 1.1; --lh-body: 1.35;
+  --track-caps: .12em;  /* Jost 700 small caps: labels, phase banners */
+
+  /* ---------------- Shape ---------------- */
+  --r-tile: 6px;      /* punchboard corner          */
+  --r-card: 10px;     /* linen card                 */
+  --r-pill: 999px;
+  --keyline: 1.5px solid var(--ink);
+  --keyline-thick: 2.5px solid var(--ink);
+
+  /* ---------------- Elevation (physical stack, warm-ink shadows) ----------
+     Shadows are tinted ink, never black, and offset down-right like a
+     single overhead lamp on a kitchen table.                              */
+  --shadow-print:  1px 1px 0 rgba(36,39,44,.35);                                   /* printed on the board  */
+  --shadow-tile:   0 1px 0 #8f7f5e, 0 2px 0 #7a6b4d, 2px 4px 6px rgba(52,38,20,.28); /* 2-layer punchboard edge */
+  --shadow-card:   1px 2px 3px rgba(52,38,20,.25), 3px 8px 16px rgba(52,38,20,.18);
+  --shadow-lifted: 2px 6px 10px rgba(52,38,20,.28), 8px 20px 36px rgba(52,38,20,.22); /* held / dragged        */
+  --shadow-meeple: 0 2px 0 rgba(0,0,0,.25), 1px 4px 4px rgba(52,38,20,.35);
+  --shadow-enamel: inset -2px -3px 4px rgba(0,0,0,.25), inset 2px 2px 3px rgba(255,255,255,.55); /* C9 bulbs, ornaments */
+  --z-board: 0; --z-pieces: 10; --z-hud: 40; --z-tray: 50; --z-modal: 80; --z-toast: 90;
+
+  /* ---------------- Paper grain & print texture (no image files) --------- */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .18 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --halftone: radial-gradient(rgba(36,39,44,.10) 1px, transparent 1.3px) 0 0 / 5px 5px;
+  --linen: repeating-linear-gradient(0deg, rgba(120,96,60,.05) 0 1px, transparent 1px 3px),
+           repeating-linear-gradient(90deg, rgba(120,96,60,.05) 0 1px, transparent 1px 3px);
+  --misregister: 1.5px 1px 0 rgba(217,54,58,.35); /* screenprint offset, for display type only */
+
+  /* ---------------- Motion ----------------
+     One global time scale replaces app.js's Element.prototype.animate patch.
+     The Director multiplies every beat by --t-scale (the speed slider sets it). */
+  --t-scale: 1;
+  --t-instant: calc(80ms  * var(--t-scale));   /* hover, press              */
+  --t-quick:   calc(180ms * var(--t-scale));   /* chip pop, counter tick    */
+  --t-move:    calc(420ms * var(--t-scale));   /* piece slides one hop      */
+  --t-travel:  calc(700ms * var(--t-scale));   /* cross-board flight        */
+  --t-beat:    calc(900ms * var(--t-scale));   /* a full choreography beat  */
+  --t-banner:  calc(1800ms * var(--t-scale));  /* phase banner dwell        */
+  --t-stagger: calc(70ms  * var(--t-scale));   /* between sibling items     */
+  --ease-out:    cubic-bezier(.2, .8, .2, 1);    /* default arrival          */
+  --ease-in-out: cubic-bezier(.6, 0, .3, 1);     /* camera moves             */
+  --ease-toss:   cubic-bezier(.3, 1.4, .5, 1);   /* chips/cookies land, 1 overshoot */
+  --ease-wobble: cubic-bezier(.5, 1.8, .4, .8);  /* bow tie, bulb pop        */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-scale: 0.01; --misregister: none; }
+}
+
+/* Player pieces are painted wooden tokens. --pc-print is the one silkscreen ink on them:
+   cream (default) on the dark pieces, ink on the light ones so the print stays readable. */
+/* ---------- Swatch helpers (used by the token preview page and the game) -- */
+.toy-rose   { --toy: var(--toy-rose);   --toy-ink: var(--toy-rose-ink); }
+.toy-violet { --toy: var(--toy-violet); --toy-ink: var(--toy-violet-ink); }
+.toy-ivory  { --toy: var(--toy-ivory);  --toy-ink: var(--toy-ivory-ink); }
+.toy-teal   { --toy: var(--toy-teal);   --toy-ink: var(--toy-teal-ink); }
+.player-isvane  { --pc: var(--player-isvane);  --pc-ink: var(--player-isvane-ink); }
+.player-gorrund { --pc: var(--player-gorrund); --pc-ink: var(--player-gorrund-ink); --pc-print: var(--ink); }
+.player-wennick { --pc: var(--player-wennick); --pc-ink: var(--player-wennick-ink); --pc-print: var(--ink); }
+.player-ezrun   { --pc: var(--player-ezrun);   --pc-ink: var(--player-ezrun-ink); --pc-line: var(--paper-hi); } /* details on the Ink piece flip to cream */
+.player-sallow  { --pc: var(--player-sallow);  --pc-ink: var(--player-sallow-ink); --pc-print: var(--ink); }
+
+.paper { background: var(--grain), var(--paper); color: var(--ink); }
+.punchboard { border-radius: var(--r-tile); box-shadow: var(--shadow-tile); outline: var(--keyline); outline-offset: -1px; }
+.linen-card { border-radius: var(--r-card); background: var(--linen), var(--paper-hi); box-shadow: var(--shadow-card); }
+.enamel { box-shadow: var(--shadow-enamel), var(--shadow-meeple); border: var(--keyline); }
