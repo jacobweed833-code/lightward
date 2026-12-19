@@ -244,7 +244,7 @@ const bx = (x) => x * PX, byy = (y) => y * PX + BY;
 // ---- board geometry. The engine never reads these positions, so the board is laid out for the theme. ----
 const G = (() => {
   const top = BY, W = 3600, Hb = 2400;
-  const meter = { cx: 1800, cy: top, R: 232, FR: 302 };
+  const meter = { cx: W - 44 - 302 - 46, cy: top + 44 + 302 + 40, R: 232, FR: 302 };   // top right corner, inside the bulb string
   // Sleigh Route: one smooth arch over the North Pole locations. Columns are wedges of a ring; a column's
   // spaces split the ring's thickness evenly, so 3-space and 4-space columns fit together with no gaps.
   const arch = { cx: 1800, cy: top + 2290, ri: 1370, ro: 1710, a0: 140, a1: 40, cap: 8 };
@@ -263,10 +263,14 @@ const G = (() => {
   arch.startPath = arch.sector(arch.ri, arch.ro, arch.a0 + arch.cap, arch.a0);
   arch.startPos = arch.pt((arch.ri + arch.ro) / 2, arch.a0 + arch.cap / 2);
   arch.finish = (k) => { const h = (arch.ro - arch.ri) / 3, r1 = arch.ro - k * h; return { path: arch.sector(r1 - h, r1, arch.a1, arch.a1 - arch.cap), pos: arch.pt(r1 - h / 2, arch.a1 - arch.cap / 2) }; };
-  // Elves on the Shelf: three shelves top left, 9 on top, 7 in the middle, 4 at the bottom
-  const shelf = { x0: 50, y0: top + 430, gap: 268, label: 84, sp: 70, size: 64 };
-  shelf.rowY = (row) => shelf.y0 + [9, 7, 4].indexOf(row) * shelf.gap;
-  shelf.spot = (row, j) => ({ x: shelf.x0 + shelf.label + j * shelf.sp, y: shelf.rowY(row), w: shelf.size, h: shelf.size });
+  // toy track actions: four cards side by side along the top, from the top left corner
+  const cards = { x0: 110, y: top + 90, w: 410, gap: 24 };
+  cards.x = (k) => cards.x0 + k * (cards.w + cards.gap);
+  // Elves on the Shelf: three shelves side by side beneath the toy track cards (9, 7, 4)
+  const shelf = { x0: 110, y0: top + 470, gap: 560, label: 84, sp: 70, size: 64 };
+  shelf.colX = (row) => shelf.x0 + [9, 7, 4].indexOf(row) * shelf.gap;
+  shelf.rowY = () => shelf.y0;
+  shelf.spot = (row, j) => ({ x: shelf.colX(row) + shelf.label + j * shelf.sp, y: shelf.y0, w: shelf.size, h: shelf.size });
   // Letters to Santa: bottom left, two rows of three (deck, 1, 2 / 3, 4, dead letters)
   const trib = { x0: 110, y0: top + 1640, w: 250, h: 330, gap: 16 };
   const TPOS = { Draw: [0, 0], 1: [0, 1], 2: [0, 2], 3: [1, 0], 4: [1, 1], Discard: [1, 2] };
@@ -284,13 +288,12 @@ const G = (() => {
   const count = { x: 540, y: below - 4, w: 310, h: 140 };
   const phase = (i) => [adv.x(6) + 70 + i * 122, below + 60];
   // C9 score string: a rounded rectangle just inside the board edge, bulging up round the top of the gauge
-  const inset = 44, rc = 70, rb = meter.FR + 44;
+  const inset = 44, rc = 70;
   const pts = []; const seg = (x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
   const arcP = (cx, cy, r, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * r / 2); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
   const l = inset, r = W - inset, t = top + inset, b = top + Hb - inset, sx = bx(L.score[0][0]);
-  const dx = Math.sqrt(rb * rb - inset * inset), ga = Math.atan2(inset, -dx), gb = Math.atan2(inset, dx);
   seg(sx, b, l + rc, b); arcP(l + rc, b - rc, rc, Math.PI / 2, Math.PI); seg(l, b - rc, l, t + rc); arcP(l + rc, t + rc, rc, Math.PI, Math.PI * 1.5);
-  seg(l + rc, t, meter.cx - dx, t); arcP(meter.cx, meter.cy, rb, ga, gb + 2 * Math.PI); seg(meter.cx + dx, t, r - rc, t);
+  seg(l + rc, t, r - rc, t);
   arcP(r - rc, t + rc, rc, -Math.PI / 2, 0); seg(r, t + rc, r, b - rc); arcP(r - rc, b - rc, rc, 0, Math.PI / 2); seg(r - rc, b, sx, b);
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = cum[cum.length - 1] + Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]);
@@ -301,12 +304,12 @@ const G = (() => {
     const tx = q[0] - o[0], ty = q[1] - o[1], tl = Math.hypot(tx, ty) || 1;
     score.push({ x: p[0], y: p[1], nx: ty / tl, ny: -tx / tl });   // outward normal for a clockwise loop
   }
-  return { meter, arch, shelf, trib, draft, ash, adv, count, phase, score, bounds: { x0: -90, y0: -30, x1: W + 90, y1: below + 200 } };
+  return { meter, cards, arch, shelf, trib, draft, ash, adv, count, phase, score, bounds: { x0: -90, y0: top - 90, x1: W + 90, y1: below + 200 } };
 })();
 // the gauge's 12 stops: from the left, round the bottom, to the right (SVG angles, y down)
 G.meter.ang = LW.MULT_LABEL.map((_, i, a) => Math.PI * 0.96 - i * (Math.PI * 0.92) / (a.length - 1));
 // Mall Santa deck: top right of the board, beside the track cards
-const VIS = { x: 3000, y: BY + 82, w: 285, h: 195 };
+const VIS = { x: 2480, y: BY + 110, w: 285, h: 195 };
 const prevNeedle = {};
 
 // ---- the static board: tracks and printed panels, built once per game ----
@@ -316,10 +319,10 @@ function renderStatic() {
   if (key === staticKey) return; staticKey = key;
   const st = $('#static'); let h = '';
   const at = (x, y, w, hh, cls, inner, extra, attrs) => `<div class="${cls}" style="left:${x}px;top:${y}px;${w ? `width:${w}px;` : ''}${hh ? `height:${hh}px;` : ''}${extra || ''}"${attrs ? ' ' + attrs : ''}>${inner || ''}</div>`;
-  // toy track actions: two cards each side of the Cheer Meter
-  [['rose', 640], ['violet', 1070], ['ivory', 2090], ['teal', 2520]].forEach(([c, x]) => {
-    const t = C.tracks[c];
-    h += at(x, BY + 70, 410, 0, `trackcard r-${c}`, `<div class="th"><i class="roundel">${ico(VAN_ICON[c])}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
+  // toy track actions: four cards side by side from the top left
+  ['rose', 'violet', 'ivory', 'teal'].forEach((c, k) => {
+    const t = C.tracks[c], x = G.cards.x(k);
+    h += at(x, G.cards.y, 410, 0, `trackcard r-${c}`, `<div class="th"><i class="roundel">${ico(VAN_ICON[c])}</i><div><b>${esc(t.name)}</b><p>${esc(t.rule)}</p></div></div>${t.lv.map((l, k) => `<div class="tl"><span class="mt">${[4, 6, 8][k]}</span>${esc(l)}</div>`).join('')}`);
   });
   // Cheer Meter gauge
   {
@@ -371,13 +374,13 @@ function renderStatic() {
   // Elves on the Shelf
   {
     const Sh = G.shelf;
-    h += at(Sh.x0, Sh.y0 - 100, 520, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
+    h += at(Sh.x0, Sh.y0 - 96, 520, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
     for (const row of [9, 7, 4]) {
-      const y = Sh.rowY(row); const fd = L.flight_data.find((f) => f.row === row);
-      h += at(Sh.x0, y - 6, Sh.label - 10, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`);
-      h += at(Sh.x0 + Sh.label - 8, y + Sh.size + 2, 6 * Sh.sp + 14, 20, 'plank', '');
+      const y = Sh.rowY(row), x0 = Sh.colX(row); const fd = L.flight_data.find((f) => f.row === row);
+      h += at(x0, y - 6, Sh.label - 10, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`);
+      h += at(x0 + Sh.label - 8, y + Sh.size + 2, 6 * Sh.sp + 14, 20, 'plank', '');
       for (let j = 0; j < 6; j++) { const s = Sh.spot(row, j); const acts = LW.FLIGHT[row][j]; h += at(s.x, s.y, s.w, s.h, 'shelfspot', acts.map((a) => F.act(a)).join(''), '', `title="${esc(F.actTitle(acts))}"`); }
-      if (fd) h += at(Sh.x0 + Sh.label - 8, y + Sh.size + 30, 6 * Sh.sp + 14, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
+      if (fd) h += at(x0 + Sh.label - 8, y + Sh.size + 30, 6 * Sh.sp + 14, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
     }
   }
   // Letters to Santa, Mall Santa deck, Gift Table, Re-Gift Bin
@@ -1034,15 +1037,15 @@ function renderTray() {
   wrap.appendChild(chairs);
   // the rooftop board
   const pb = el('div', `pboard ${pcls(p)}`);
-  let h = `<div class="roof art" style="background-image:url(assets/board/pb_roof.webp)"></div><div class="ridge"></div>`;
-  h += ['A', 'B', 'C'].map((s, k) => `<div class="vslot" style="top:${[10.6, 24.6, 38.6][k]}cqw${k === 2 ? ';height:10cqw' : ''}"><b>${s}</b></div>`).join('');
+  let h = `<div class="roof art" style="background-image:url(assets/board/SKY.webp)"></div>`;
+  h += ['A', 'B', 'C'].map((s, k) => `<div class="vslot" style="top:calc(${k} * (100% + 4px) / 3)"><b>${s}</b></div>`).join('');   // lines up with Santa Chairs A-C beside the board
   h += `<div class="rules">${RULES_HTML}</div>`;
   h += `<div class="market"><div class="lbl">Bargain Basement<small>buy · sell</small></div><div class="row">${['rose', 'violet', 'ivory', 'teal'].map((c) => `<span>${ico(VAN_ICON[c])}${C.toys[c].price}${ico('Glims', { cls: 'ck' })}</span>`).join('')}<span>${ico('Wax')}7${ico('Glims', { cls: 'ck' })}</span></div><div class="lbl">${ico('Exchanges', { line: true })} Trade</div><div class="row"><span>4${ico('Bone-dice')}</span><span class="eq">=</span><span>2${ico('Masks')}</span><span class="eq">=</span><span>1${ico('Dewgems')}</span><span class="eq">=</span><span>1${ico('Glowmurals')}</span></div></div>`;
   h += `<div class="plate">${piece('crew', P.key, 0)}<div><h4>${esc(pname(p))}</h4><p>${esc(cc.tag)}</p></div></div>`;
   h += '<div class="chimney"><div class="grid">';
   for (let g = 0; g < 9; g++) { const cell = P.bf[g]; h += `<div class="flue cell${cell.fire ? ' lit' : ''}" data-g="${g}"><i>${LW.spaceNo(g)}</i>${cell.tile ? F.tileHTML(cell.tile, cell, P.key) : ''}</div>`; }
   h += '</div></div>';
-  h += '<span class="chev" style="left:69.4cqw;top:19cqw">›</span><span class="chev" style="left:69.4cqw;top:28.4cqw">›</span><span class="chev" style="left:69.4cqw;top:37.8cqw">›</span><span class="chev" style="left:43.6cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:53.2cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:62.8cqw;top:46.6cqw;transform:rotate(90deg)">›</span>';
+  h += '<span class="chev" style="left:97.4cqw;top:19cqw">›</span><span class="chev" style="left:97.4cqw;top:28.4cqw">›</span><span class="chev" style="left:97.4cqw;top:37.8cqw">›</span><span class="chev" style="left:71.6cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:81.2cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:90.8cqw;top:46.6cqw;transform:rotate(90deg)">›</span>';
   const peeks = Math.max(0, LW.omenTokMax(P) - P.omenTok.length);
   const res = (inner, n, small, t) => `<div class="res" title="${esc(t || '')}">${inner}<b>${n}</b>${small ? `<small>${small}</small>` : ''}</div>`;
   h += `<div class="sleigh">${SLEIGH_SVG}<div class="sack"><h5>Toy Sack</h5>

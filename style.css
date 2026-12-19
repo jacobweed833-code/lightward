@@ -14,7 +14,7 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 #boardwrap.drag { cursor: grabbing; }
 #stage { position: absolute; left: 0; top: 0; width: 3600px; height: 2800px; transform-origin: 0 0; will-change: transform; }
 #boardbase { position: absolute; left: 0; top: 400px; width: 3600px; height: 2400px; border-radius: 30px; overflow: hidden;
-  background: url(assets/board/SKY.webp) center / 100% 100% no-repeat, linear-gradient(#4C6382 0%, #62789A 35%, #8496B5 70%, #A3B1CB 100%);
+  background: url(assets/board/BOARD_BG.webp) center / 100% 100% no-repeat, linear-gradient(#4C6382 0%, #62789A 35%, #8496B5 70%, #A3B1CB 100%);
   box-shadow: 0 0 0 22px var(--paper-hi), 0 0 0 26px var(--ink), 0 0 0 34px rgba(0,0,0,.12), 18px 40px 70px rgba(10,20,14,.55); }
 /* the C9 bulb string: every socket on the wire, every bulb lit */
 .string { overflow: visible; pointer-events: none; }
@@ -290,6 +290,12 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 .pboard { width: calc(var(--pbh, 240px) * 2); flex: none; box-shadow: 0 0 0 2.5px var(--ink), 6px 10px 20px rgba(0,0,0,.45); }
 .pboard .flue .tile { position: absolute; }
 .pboard .sleigh-top { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* sky behind the player board (same Midjourney sky as the game board); Toy Sack left of the Chimney Grid */
+.pboard { background: linear-gradient(#4C6382, #8496B5 70%, #A3B1CB); }
+.pboard .roof { background-size: cover; background-repeat: no-repeat; background-position: center; filter: none; }
+.pboard .vslot { height: calc((100% - 8px) / 3); }
+.pboard .sleigh { left: 37.8cqw; width: 28.6cqw; }
+.pboard .chimney { left: 67cqw; }
 .pboard .res { cursor: default; } .pboard .res b { flex: 1; text-align: center; font: 700 1.6cqw/1 var(--font-num); } .pboard .res small { margin-left: 0; }
 .pboard .res > svg.ico { width: 2.5cqw; height: 2.5cqw; }
 .pboard .plate .vmeeple { flex: none; } .pboard .plate h4 { font-size: 2.5cqw; white-space: nowrap; }
