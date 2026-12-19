@@ -509,3 +509,65 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
   #offerbox { max-width: calc(100% - 12px); top: calc(var(--hud-h) + 56px); }
   .ctiles.n4 { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* ===== one tapestry: every printed panel on the board and player board is a knitted patch sewn onto the sky =====
+   cream wool with a faint knit, running-stitch inset borders, fair-isle trims (zigzag on cherry, cross-stitch on pine),
+   soft fabric shadows instead of heavy ink keylines. Wool: #F6EEDC cream, #B8333A cherry, #2F6B4A pine. */
+:root {
+  --wool: #F6EEDC; --wool-red: #B8333A; --wool-pine: #2F6B4A; --thread-red: rgba(163,71,62,.62); --thread-cream: rgba(251,246,232,.85);
+  --knit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M1.5 2.5L7 9.5L12.5 2.5' fill='none' stroke='%235C3A22' stroke-opacity='.055' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --knit-lt: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M1.5 2.5L7 9.5L12.5 2.5' fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --zig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16'%3E%3Cpath d='M0 12L6 4L12 12L18 4L24 12' fill='none' stroke='%23FBF6E8' stroke-width='2.6' stroke-linejoin='round'/%3E%3Ccircle cx='6' cy='13' r='1.6' fill='%23F4CF4A'/%3E%3Ccircle cx='18' cy='13' r='1.6' fill='%23F4CF4A'/%3E%3C/svg%3E");
+  --xst: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='20'%3E%3Cpath d='M7 6l8 8M15 6l-8 8' stroke='%23FBF6E8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  --felt: 0 0 0 1.5px rgba(36,39,44,.26), 3px 7px 6px rgba(30,36,60,.32);
+}
+/* Sleigh Route: knit texture kept very faint so the spaces read cleanly */
+.arch .knit { stroke: rgba(92,58,34,.04); } .arch .knit-hi { stroke: rgba(255,255,255,.1); }
+/* toy track cards: a cream patch with a fair-isle band in the track colour */
+.trackcard { background: var(--knit), var(--wool); border: 0; padding-top: 24px; box-shadow: var(--felt); outline: 2.5px dashed var(--thread-red); outline-offset: -8px; }
+.trackcard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 20px; border-radius: 18px 18px 0 0; background: var(--zig) 0 60% / 24px 16px repeat-x, var(--rg); }
+.trackcard .roundel, .bin .roundel { box-shadow: 0 0 0 2px rgba(36,39,44,.35), 2px 4px 4px rgba(30,36,60,.25); }
+.trackcard .mt { background: var(--knit), var(--brand-lemon); border: 2px solid rgba(36,39,44,.45); }
+.trackcard .tl { border-top-color: rgba(163,71,62,.28); }
+/* labels: cherry wool tags with cream stitching */
+.plaque { background: var(--knit-lt), var(--wool-red); border: 0; color: #FBF6E8; text-shadow: none; box-shadow: var(--felt); outline: 2.5px dashed var(--thread-cream); outline-offset: -7px; }
+.plaque small { color: rgba(251,246,232,.8); }
+/* Elves on the Shelf: knitted shelves */
+.shelflevel { background: var(--knit-lt), var(--wool-red); border: 0; box-shadow: var(--felt); outline: 2.5px dashed var(--thread-cream); outline-offset: -6px; }
+.plank { background: var(--xst) 4px 50% / 22px 20px repeat-x, var(--wool-pine); border: 0; border-radius: 10px; box-shadow: var(--felt); }
+.shelfspot { background: var(--knit), var(--wool); border: 0; box-shadow: var(--felt); outline: 2px dashed var(--thread-red); outline-offset: -5px; }
+.shelfend { background: var(--knit), var(--wool); border: 0; box-shadow: var(--felt); outline: 2px dashed var(--thread-red); outline-offset: -4px; }
+/* card and present spaces: embroidered outlines in cream thread */
+.slotline { border: 3px dashed var(--thread-cream); background: rgba(251,246,232,.14); box-shadow: inset 0 0 0 1px rgba(36,39,44,.12); }
+.slotline span { color: #FBF6E8; text-shadow: 0 1px 3px rgba(30,36,60,.7); }
+.rownum span { background: var(--knit-lt), var(--wool-pine); color: #FBF6E8; border: 0; box-shadow: var(--felt); outline: 2px dashed var(--thread-cream); outline-offset: -5px; }
+/* Re-Gift Bin: wool pockets in the track colour */
+.bin { border: 0; background: var(--knit-lt), color-mix(in srgb, var(--rg) 42%, var(--wool)); box-shadow: inset 0 0 0 6px var(--rg), inset 0 14px 18px rgba(36,39,44,.18), var(--felt); outline: 2.5px dashed var(--thread-cream); outline-offset: -11px; }
+/* below the board: countdown, Dec 19 and tonight's order as matching patches */
+.countdown { background: var(--knit-lt), var(--wool-pine); border: 0; box-shadow: var(--felt); outline: 2.5px dashed var(--thread-cream); outline-offset: -8px; }
+.omen.first { background: var(--knit), var(--wool); border: 0; box-shadow: var(--felt); outline: 2.5px dashed var(--thread-red); outline-offset: -8px; }
+.phasestop { background: var(--knit), var(--wool); border: 0; box-shadow: inset 0 0 0 7px var(--wool-red), var(--felt); outline: 2px dashed var(--thread-cream); outline-offset: -5px; }
+.odo { border: 0; box-shadow: 0 0 0 3px var(--brand-mustard), 2px 4px 4px rgba(0,0,0,.3); }
+/* Cheer Meter: stitched ring, cream thread between the boxes */
+.gauge .bezel { fill: var(--wool-red); stroke: rgba(36,39,44,.35); stroke-width: 3; }
+.gauge .stitch { fill: none; stroke: #FBF6E8; stroke-width: 3; stroke-dasharray: 12 9; stroke-linecap: round; opacity: .9; }
+.gauge .face { fill: var(--wool); stroke: rgba(36,39,44,.3); stroke-width: 2; }
+.gauge .rim { stroke: rgba(36,39,44,.3); stroke-width: 2; }
+.gauge .tick { stroke: #FBF6E8; stroke-width: 4; }
+/* location tiles: a stitched seam round each, like the others sewn on */
+.locwrap .loc { box-shadow: var(--felt); }
+.locwrap::after { content: ""; position: absolute; inset: -9px; border-radius: 22px; border: 2.5px dashed var(--thread-cream); pointer-events: none; }
+/* player board: the same wool patches, stitched to the sky */
+.pboard::after { content: ""; position: absolute; inset: .9cqw; border-radius: 1cqw; border: .25cqw dashed rgba(251,246,232,.6); pointer-events: none; z-index: 1; }
+.pboard .rules { background: var(--knit), var(--wool); border: 0; transform: none; box-shadow: var(--felt); outline: .25cqw dashed var(--thread-red); outline-offset: -.8cqw; }
+.pboard .rules h5 i { background: var(--knit-lt), var(--wool-red); }
+.pboard .market { background: var(--knit), var(--wool); border: 0; box-shadow: var(--felt); outline: .22cqw dashed var(--thread-red); outline-offset: -.6cqw; }
+.pboard .plate { background: var(--knit), var(--wool); border: 0; box-shadow: inset 0 0 0 .6cqw var(--pc), var(--felt); outline: .22cqw dashed var(--thread-cream); outline-offset: -.35cqw; }
+.pboard .res { background: var(--knit), var(--wool); border: 0; box-shadow: 0 0 0 .15cqw rgba(36,39,44,.3), .15cqw .3cqw .35cqw rgba(30,36,60,.3); }
+.pboard .chimney { border: 0; box-shadow: 0 0 0 .2cqw rgba(36,39,44,.4), .4cqw .7cqw .6cqw rgba(30,36,60,.35); }
+.pboard .chimney .cap { background: var(--zig) 0 55% / 2.4cqw 1.6cqw repeat-x, var(--wool-red); border: 0; box-shadow: var(--felt); }
+.pboard .chimney .cap::after { display: none; }
+.pboard .vslot { border-color: var(--thread-cream); background: rgba(251,246,232,.12); }
+.pboard .vslot b, .chair > b { background: var(--knit-lt), var(--wool-red); color: #FBF6E8; border: 0; box-shadow: var(--felt); }
+.chair { border-color: var(--thread-cream); }
+.pboard .sleigh > svg { filter: drop-shadow(.3cqw .6cqw .5cqw rgba(30,36,60,.35)); } .pboard .sleigh > svg [stroke] { stroke-opacity: .6; }

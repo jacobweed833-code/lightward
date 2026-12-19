@@ -332,7 +332,7 @@ function renderStatic() {
     const BAND = LW.MULT_LABEL.map((l) => HUE[l]), DARK = { 4: 1, 9: 1 };
     const A = M.ang, n = A.length, half = (i) => (i <= 0 ? A[0] + (A[0] - A[1]) / 2 : i >= n ? A[n - 1] - (A[n - 2] - A[n - 1]) / 2 : (A[i - 1] + A[i]) / 2);
     const arc = (a0, a1, r) => { const [x0, y0] = P2(a0, r), [x1, y1] = P2(a1, r); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${Math.abs(a0 - a1) > Math.PI ? 1 : 0} 0 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
-    let g = `<circle cx="${FR}" cy="${FR}" r="${FR - 4}" class="bezel"/><circle cx="${FR}" cy="${FR}" r="${FR - 26}" class="face"/>`;
+    let g = `<defs><pattern id="gknit" width="14" height="12" patternUnits="userSpaceOnUse"><path d="M1.5 2.5L7 9.5L12.5 2.5" fill="none" stroke="#5C3A22" stroke-opacity=".05" stroke-width="1.6" stroke-linecap="round"/></pattern></defs><circle cx="${FR}" cy="${FR}" r="${FR - 4}" class="bezel"/><circle cx="${FR}" cy="${FR}" r="${FR - 15}" class="stitch"/><circle cx="${FR}" cy="${FR}" r="${FR - 26}" class="face"/><circle cx="${FR}" cy="${FR}" r="${FR - 26}" fill="url(#gknit)"/>`;
     const BH = 42;   // half the box depth
     for (let i = 0; i < n; i++) g += `<path d="${arc(half(i), half(i + 1), M.R)}" class="band" style="stroke:${BAND[i]}"/>`;
     g += `<path d="${arc(half(0), half(n), M.R + BH)}" class="rim"/><path d="${arc(half(0), half(n), M.R - BH)}" class="rim"/>`;
