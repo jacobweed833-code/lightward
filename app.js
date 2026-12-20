@@ -54,13 +54,14 @@ function drivesAI() { return !NET || NET.isHost; }
 // Input is locked from the moment a choice is accepted until the screen has caught up, so a click can never
 // act on a state the player has not seen. render() is a pure function of S, so the settle render always
 // leaves the screen exactly equal to the engine, whatever was cut short.
+let stepStage = '';
 async function step(prevP) {
   if (!S) return;
   const myGen = gen, job = DIR.begin();
   save(); render();
   if (follow && S.pending && isMine(S.pending.p) && viewP !== S.pending.p) { viewP = S.pending.p; renderPlayers(); renderTray(); }
-  const fxBefore = fxSeen;
-  await playFx();
+  const fxBefore = fxSeen; stepStage = 'fx';
+  await playFx(); stepStage = 'after fx';
   if (myGen !== gen || !DIR.owns(job) || !S) return;
   if (fxSeen !== fxBefore) render();   // settle after effects touched the screen: it now matches the engine exactly
   showDeltas(); lastAct = null;
@@ -69,7 +70,7 @@ async function step(prevP) {
   if (prevP !== undefined && prevP !== null && pd.p !== prevP) {
     await DIR.beat('hold');                       // a breath on the finished move before the turn passes
     if (myGen !== gen || !DIR.owns(job)) return;
-    await handoff(pd.p, prevP);
+    stepStage = 'handoff'; await handoff(pd.p, prevP); stepStage = 'after handoff';
     if (myGen !== gen || !DIR.owns(job)) return;
   }
   DIR.end(job);
@@ -253,8 +254,24 @@ async function showOver() {
 
 // ------------------------------------------------------------------ board view: fit, zoom, pan (mouse, wheel, touch, pinch)
 const view = { s: 0.3, x: 0, y: 0 };
-const mobile = () => innerWidth < 760;
+// layout modes, chosen by the screen's shape: stacked (phones and tablets in portrait), short (phones in landscape),
+// wide (everything else). Body classes carry the mode to CSS; touch adds bigger targets and long-press inspection.
+const layoutMode = () => { const W = innerWidth, H = innerHeight; if (W < 760 || (H > W && W < 1100)) return 'stack'; if (H < 520 && W > H) return 'short'; return 'wide'; };
+const mobile = () => layoutMode() === 'stack';
+const short = () => layoutMode() === 'short';
+const TOUCH = matchMedia('(hover: none), (pointer: coarse)').matches;
+function applyLayout() { const m = layoutMode(); ['stack', 'short', 'wide'].forEach((k) => document.body.classList.toggle(k, k === m)); document.body.classList.toggle('touch', TOUCH); document.body.classList.toggle('phone', Math.min(innerWidth, innerHeight) < 560); }
+applyLayout();
 function applyView() { $('#stage').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; }
+// glide the board view to a target (pan + zoom) over ~300 ms; instant at the Instant speed or with reduced motion
+let svRaf = 0;
+function smoothView(t) {
+  cancelAnimationFrame(svRaf);
+  if (DIR.instant || DIR.reduced) { Object.assign(view, t); applyView(); return; }
+  const f = Object.assign({}, view), t0 = performance.now(), dur = 300;
+  const tick = (now) => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); view.s = f.s + (t.s - f.s) * e; view.x = f.x + (t.x - f.x) * e; view.y = f.y + (t.y - f.y) * e; applyView(); if (k < 1) svRaf = requestAnimationFrame(tick); };
+  svRaf = requestAnimationFrame(tick);
+}
 function smoothFit() { const v = Object.assign({}, view); fitBoard(); const t = Object.assign({}, view); Object.assign(view, v); applyView(); smoothView(t); }
 // the free part of the screen: everything the overlays (HUD, crew rail, decision card, tray peek) leave uncovered
 function freeRect() {
@@ -263,8 +280,10 @@ function freeRect() {
   const hud = box('#hud'); if (hud) r.t = hud.bottom + 6;
   const rail = box('#rail'), dec = box('#decide'), tray = $('#tray');
   if (mobile()) {
+    // stacked: the decision panel always owns a fixed share of the bottom, so the board never jumps between turns
     if (rail) r.t = Math.max(r.t, rail.bottom + 4);
-    if (dec && !$('#decide').classList.contains('empty')) r.b = Math.min(r.b, dec.top - 4);
+    const peek = parseFloat(getComputedStyle(document.body).getPropertyValue('--peek')) || 50;
+    r.b = Math.min(r.b, H - peek - 8 - H * (innerWidth < 560 ? 0.42 : 0.38));
   } else {
     if (rail) r.l = rail.right + 10;
     if (dec && !$('#decide').classList.contains('empty')) r.r = dec.left - 10;
@@ -295,14 +314,49 @@ function fitBoard() {
     if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.s * d / pinch.d) / view.s); return; }
     if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; applyView(); }
   });
-  const up = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { drag = null; w.classList.remove('drag'); } };
+  // double-tap the board (touch): zoom in 2.2x on that spot; double-tap again when zoomed in: back to fit
+  let lastTap = null;
+  const up = (e) => {
+    const d = drag, wasPinch = !!pinch;
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { drag = null; w.classList.remove('drag'); }
+    if (e.pointerType === 'mouse' || !d || wasPinch || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) { lastTap = null; return; }   // touch only: desktop has the wheel
+    const now = performance.now();
+    if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      lastTap = null; const v = Object.assign({}, view); fitBoard(); const fit = view.s; Object.assign(view, v); applyView();
+      if (view.s < fit * 1.6) { const k = 2.2, t = { s: view.s * k, x: e.clientX - (e.clientX - view.x) * k, y: e.clientY - (e.clientY - view.y) * k }; smoothView(t); } else smoothFit();
+    } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+  };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
-  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { measureLayout(); applyTray(); fitBoard(); sizeTray(); }, 60); });
+  let rt = 0; const relayout = () => { clearTimeout(rt); rt = setTimeout(() => { applyLayout(); measureLayout(); applyTray(); fitBoard(); sizeTray(); }, 60); };
+  window.addEventListener('resize', relayout); window.addEventListener('orientationchange', relayout);
 })();
+
+// ------------------------------------------------------------------ touch: press and hold a card, tile or location to see it large
+let lpSuppress = 0;
+function longPress(node, html, w) {
+  node.dataset.zoom = 1;
+  let t = 0, x0 = 0, y0 = 0;
+  node.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; x0 = e.clientX; y0 = e.clientY; clearTimeout(t); t = setTimeout(() => { showTouchZoom(node, html, w); lpSuppress = performance.now(); }, 430); }, { passive: true });
+  node.addEventListener('pointermove', (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(t); t = 0; } }, { passive: true });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => node.addEventListener(ev, () => { clearTimeout(t); t = 0; }, { passive: true }));
+  node.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+// the click that ends a long press must not also choose the thing that was being inspected
+document.addEventListener('click', (e) => { if (performance.now() - lpSuppress < 600) { e.stopPropagation(); e.preventDefault(); lpSuppress = 0; } }, true);
+function showTouchZoom(node, html, w) {
+  const z = $('#zoom'); const inner = node.querySelector('[title], [data-tip]'); const cap = node.dataset.tip || node.title || (inner && (inner.dataset.tip || inner.title)) || '';
+  const ww = Math.min(w, innerWidth - 32, (innerHeight - 140) * (w >= 400 ? 1.3 : 0.78));
+  z.innerHTML = `<div class="zf" style="width:${ww}px">${typeof html === 'function' ? html() : html}</div>${cap ? `<div class="zcap">${tipHTML(cap)}</div>` : ''}<div class="zhint">Tap anywhere to close</div>`;
+  z.classList.add('touchzoom'); z.style.display = 'block'; z.style.left = ''; z.style.top = '';
+  if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) {}
+  SFX.play('flick');
+  const close = (e) => { e.stopPropagation(); e.preventDefault(); z.style.display = 'none'; z.classList.remove('touchzoom'); document.removeEventListener('pointerdown', close, true); };
+  setTimeout(() => document.addEventListener('pointerdown', close, true), 50);
+}
 
 // ------------------------------------------------------------------ hover zoom for cards, tiles and locations
 function zoomable(node, html, w) {
-  if (matchMedia('(hover: none)').matches) return;
+  if (TOUCH) { longPress(node, html, w); return; }
   node.dataset.zoom = 1;   // the tooltip layer shows this node's tip as a caption under the enlarged card instead
   node.addEventListener('mouseenter', (e) => { const z = $('#zoom'); const inner = node.querySelector('[title], [data-tip]'); const cap = node.dataset.tip || node.title || (inner && (inner.dataset.tip || inner.title)) || ''; z.innerHTML = `<div class="zf" style="width:${w}px">${typeof html === 'function' ? html() : html}</div>${cap ? `<div class="zcap">${tipHTML(cap)}</div>` : ''}`; z.style.display = 'block'; placeZoom(e); });
   node.addEventListener('mousemove', placeZoom);
@@ -340,7 +394,7 @@ function autoTray() {
   const key = `${S.turnNo}|${pd.p}|${pd.prompt}`; if (key === autoKey) return; autoKey = key;
   const own = pd.opts.some((o) => o.target && ['space', 'hand', 'vslot', 'nest'].includes(o.target.k));
   const main = pd.opts.some((o) => o.target && boardRect(o.target));
-  if (own && trayState === 'peek' && !mobile()) { trayState = 'open'; requestAnimationFrame(sizeTray); }
+  if (own && trayState === 'peek' && layoutMode() === 'wide') { trayState = 'open'; requestAnimationFrame(sizeTray); }
   else if (main && !own && trayState !== 'peek') trayState = 'peek';
 }
 const night = (y) => C.night(Math.min(6, y));
@@ -1206,7 +1260,7 @@ async function playFx() {
     if (tok !== DIR.token) return;   // cancelled: the newer timeline replays from its own state
     fxSeen = f.id;
     if (DIR.instant && f.k !== 'roll' && f.k !== 'reroll' && f.k !== 'result') continue;
-    if (BONFIRE_FX[f.k]) { await BONFIRE_FX[f.k](f); continue; }
+    if (BONFIRE_FX[f.k]) { stepStage = 'fx:' + f.k; await BONFIRE_FX[f.k](f); continue; }
     if (DIR.instant) { hideDice(true); continue; }
     const d = diceBox(); d.classList.remove('gone'); d.classList.add('on');
     if (f.k === 'roll') {
@@ -1287,7 +1341,7 @@ const SLEIGH_SVG = `<svg class="sleigh-top" viewBox="0 0 300 368" aria-hidden="t
   <circle cx="150" cy="240" r="13" fill="#B8894F" stroke="#24272C" stroke-width="2.5"/><path d="M150 240 C136 228 126 236 132 244 C138 250 146 244 150 240 C154 244 162 250 168 244 C174 236 164 228 150 240Z" fill="#D9363A" stroke="#24272C" stroke-width="2"/></g></svg>`;
 let trayState = 'peek';      // open | peek | large (opens by itself when your move is on your own board)
 function openTray() { if (trayState === 'peek') setTray('open'); }
-function setTray(s) { trayState = s; applyTray(); requestAnimationFrame(sizeTray); }
+function setTray(s) { trayState = s; applyTray(); requestAnimationFrame(() => { sizeTray(); if (s !== 'peek' && mobile()) requestAnimationFrame(() => { const b = $('#traybody'); if (b) b.scrollLeft = b.scrollWidth; }); }); }
 function applyTray() {
   const t = $('#tray'); t.classList.toggle('peek', trayState === 'peek'); t.classList.toggle('large', trayState === 'large');
   // the rail and the decision card stop above the tray; on a phone the open tray takes the decision card's place
@@ -1298,7 +1352,7 @@ function applyTray() {
 // after the board and tray have just been rebuilt forces a full synchronous layout, which is what dropped frames
 const LAYOUT = { hud: 52 };
 function measureLayout() { const h = $('#hud'); if (h) LAYOUT.hud = h.offsetHeight || LAYOUT.hud; }
-function trayTarget() { const ih = innerHeight, hud = LAYOUT.hud; return trayState === 'large' ? Math.min(ih * 0.74, ih - hud - 12) : mobile() ? ih * 0.56 : Math.max(230, Math.min(ih * 0.38, 380)); }
+function trayTarget() { const ih = innerHeight, hud = LAYOUT.hud; if (short()) return ih - hud - 4; return trayState === 'large' ? Math.min(ih * 0.74, ih - hud - 12) : mobile() ? ih * 0.56 : Math.max(230, Math.min(ih * 0.38, 380)); }
 // the board is 2:1; size it so board + chairs + Mailbag fit the tray's width and height
 function sizeTray() {
   const t = $('#tray'); if (!t) return;
@@ -1306,7 +1360,7 @@ function sizeTray() {
   // size from the tray's target height (CSS animates the height, so measuring mid-transition would be wrong)
   const H = trayTarget() - 44 - 26, W = trayState === 'peek' ? innerWidth : innerWidth - 24;
   const handW = $('#hand') && $('#hand').children.length ? Math.min(W * 0.32, Math.max(220, H * 1.2)) : 0;
-  let bh = mobile() ? Math.min(H * 0.62, (W - 24) / 2) : Math.max(120, Math.min(H, (W - handW - 24) / (2 + 0.3)));
+  let bh = mobile() ? Math.max(Math.min(H * 0.62, (W - 24) / 2), innerWidth < 560 ? Math.min(330, H * 0.7) : 0) : short() ? Math.max(150, Math.min(H - 20, (W - 24) / (2 + 0.3 + 0.55))) : Math.max(120, Math.min(H, (W - handW - 24) / (2 + 0.3)));
   t.style.setProperty('--pbh', bh + 'px');
   t.style.setProperty('--chs', ((bh - 8) / 3 / 270).toFixed(4));
   t.style.setProperty('--fs', Math.min(1.6, (bh * 0.8) / 163).toFixed(3));
@@ -1683,7 +1737,7 @@ function iconTip(svg) { const id = svg.getAttribute('data-i'); if (!id) return '
     lastX = e.clientX; lastY = e.clientY; timer = setTimeout(show, 140);
   }, { passive: true });
   document.addEventListener('pointermove', (e) => { lastX = e.clientX; lastY = e.clientY; if (tip.classList.contains('on')) place(); }, { passive: true });
-  document.addEventListener('pointerout', (e) => { if (host && !host.contains(e.relatedTarget)) hide(); }, { passive: true });
+  document.addEventListener('pointerout', (e) => { if (e.pointerType === 'touch') return; if (host && !host.contains(e.relatedTarget)) hide(); }, { passive: true });
   // touch: a tap on something that is not itself a button shows its tip for a few seconds
   document.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') { hide(); return; }
@@ -1762,7 +1816,7 @@ setTimeout(() => {
   if (onlineId) { netResume(onlineId); return; }
   if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); titleBoot = true; render(); fitBoard(); showTitle({ resume: true }); } else showTitle();
 }, 50);
-window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, showOver, quickStart,
+window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, get stage() { return stepStage; }, get ai() { return { aiBusy, pending: Object.keys(pendingAI).length, worker: !!worker, gen }; }, showOver, quickStart,
   // test hook: does a forced full rebuild change the rail or the tray? (proves the rebuild-skipping never goes stale)
   freshDiff() { const grab = () => ['#rail', '#trayhead', '#pbwrap', '#hand'].map((q) => { const n = $(q); return n ? n.innerHTML.replace(/ style="[^"]*animation[^"]*"/g, '').replace(/ (hl|aipick|acting)(?=[" ])/g, '') : ''; }); const a = grab(); fxDirty = true; render(); const b = grab(); const r = a.map((x, i) => x === b[i]); window.__freshWhy = r.map((ok, i) => { if (ok) return ''; let k = 0; while (a[i][k] === b[i][k]) k++; return ['rail','head','pb','hand'][i] + ': …' + a[i].slice(Math.max(0, k - 80), k + 60) + ' ⟂ ' + b[i].slice(Math.max(0, k - 20), k + 60); }).filter(Boolean); return r; }, parts: { renderBoard, renderTray, renderPlayers, renderPrompt, renderLog, renderStatus }, director: DIR, get inSync() { return renderedSig === sigOf(S); } };
 })();

@@ -67,9 +67,11 @@ function apply() {
 function setMood(m) { wantMood = MOOD_ALIAS[m] || m; apply(); }
 
 // crossfade engine: volumes glide toward their targets; a looping mood hands over to its next track before the end
-let last = performance.now(), raf = 0;
+// one id per kind: an animation-frame id and a timer id can be the same number, so clearing one with the
+// other's canceller would cancel somebody else's timer
+let last = performance.now(), rafId = 0, toId = 0;
 function tick() {
-  cancelAnimationFrame(raf); clearTimeout(raf);
+  cancelAnimationFrame(rafId); clearTimeout(toId); rafId = 0; toId = 0;
   const now = performance.now(), dt = Math.min(0.25, (now - last) / 1000); last = now;
   if (started && wantMood !== mood) apply();
   const duckT = now < duckUntil ? 0.4 : 1; duckLevel += (duckT - duckLevel) * Math.min(1, dt * (duckT < duckLevel ? 8 : 1.5));
@@ -82,7 +84,7 @@ function tick() {
     const M = MOODS[mood];
     if (d === cur && M && M.loop && d.a.duration && d.a.currentTime > d.a.duration - FADE && !d.handing) { d.handing = true; const n = pick(mood); if (n) playTrack(n); }
   }
-  if (busy || duckLevel < 0.99) raf = requestAnimationFrame(tick); else raf = setTimeout(tick, 500);
+  if (busy || duckLevel < 0.99) rafId = requestAnimationFrame(tick); else toId = setTimeout(tick, 500);
 }
 function start() { if (started || muted) return; started = true; haveP.then(() => { apply(); tick(); }); }
 ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, start, { passive: true }));

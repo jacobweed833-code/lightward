@@ -490,25 +490,24 @@ button:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--focus)
 /* ---------------------------------------------------------------- tablet and phone: same structure, different density */
 @media (max-width: 1180px) { :root { --rail-w: 190px; --decide-w: 312px; } .chip .rs { display: none; } #hudlogo { width: 150px; } #status .night small { display: none; } }
 @media (max-width: 900px) { .tool span { display: none; } #status .turn small { display: none; } }
-@media (max-width: 760px) {
-  :root { --hud-h: 46px; --peek: 50px; }
-  #hud { gap: 6px; padding: 0 6px; } #hudlogo { display: none; } #status .phase, #status .turn, #status .night small { display: none; } #status .night b { font-size: 17px; }
-  .tools { gap: 0; } .tools .sep { display: none; } .tool { min-width: 32px; padding: 0 4px; } .tool .ico { width: 21px; height: 21px; }
-  #decide.under { display: none; }
-  #pbwrap { flex-direction: column-reverse; height: auto; } .chairs { flex-direction: row; height: auto; } .chair { height: 74px; }
-  .chair .mini { transform: scale(.27); }
-  #rail { left: 0; right: 0; width: auto; top: var(--hud-h); flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; gap: 6px; max-height: none; background: linear-gradient(rgba(12,26,18,.35), transparent); }
-  .chip { flex: none; grid-template-columns: 36px auto; padding: 4px 8px 4px 4px; border-left-width: 5px; } .chip .por { height: 36px; } .chip .rs, .chip .nm small { display: none; }
-  .chip .nm b { font-size: 14px; } .chip .sc { font-size: 13px; gap: 5px; } .chip .sc .ico { width: 16px; height: 16px; } .chip.turn::after { display: none; } .chip:hover { transform: none; }
-  #decide { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(var(--peek) + 4px); max-height: 44%; border-radius: 16px 16px 10px 10px; }
-  #tray { height: 56%; } #tray.large { height: calc(100% - var(--hud-h) - 6px); }
-  #traybody { flex-wrap: wrap; overflow: auto; align-content: flex-start; }
-  #trayhead .tname small, #trayhead .tcall { display: none; }
-  .drawer { width: calc(100% - 12px); } .drawer.left { left: 6px; } .drawer.right, .popover { right: 6px; }
-  .seatrow { grid-template-columns: repeat(3, 1fr); }
-  #offerbox { max-width: calc(100% - 12px); top: calc(var(--hud-h) + 56px); }
-  .ctiles.n4 { grid-template-columns: repeat(4, 1fr); }
-}
+/* stacked layout (phones in portrait, tablets in portrait): crew strip on top, board full width, decisions below */
+body.stack { --hud-h: 46px; --peek: 50px; }
+body.stack #hud { gap: 6px; padding: 0 6px; }  body.stack #hudlogo { display: none; }  body.stack #status .phase, body.stack #status .turn, body.stack #status .night small { display: none; }  body.stack #status .night b { font-size: 17px; }
+body.stack .tools { gap: 0; }  body.stack .tools .sep { display: none; }  body.stack .tool { min-width: 32px; padding: 0 4px; }  body.stack .tool .ico { width: 21px; height: 21px; }
+body.stack #decide.under { display: none; }
+body.stack #pbwrap { flex-direction: column-reverse; height: auto; }  body.stack .chairs { flex-direction: row; height: auto; }  body.stack .chair { height: 74px; }
+body.stack .chair .mini { transform: scale(.27); }
+body.stack #rail { left: 0; right: 0; width: auto; top: var(--hud-h); flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; gap: 6px; max-height: none; background: linear-gradient(rgba(12,26,18,.35), transparent); }
+body.stack .chip { flex: none; grid-template-columns: 36px auto; padding: 4px 8px 4px 4px; border-left-width: 5px; }  body.stack .chip .por { height: 36px; }  body.stack .chip .rs, body.stack .chip .nm small { display: none; }
+body.stack .chip .nm b { font-size: 14px; }  body.stack .chip .sc { font-size: 13px; gap: 5px; }  body.stack .chip .sc .ico { width: 16px; height: 16px; }  body.stack .chip.turn::after { display: none; }  body.stack .chip:hover { transform: none; }
+body.stack #decide { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(var(--peek) + 4px); max-height: 44%; border-radius: 16px 16px 10px 10px; }
+body.stack #tray { height: 56%; }  body.stack #tray.large { height: calc(100% - var(--hud-h) - 6px); }
+body.stack #traybody { flex-wrap: wrap; overflow: auto; align-content: flex-start; }
+body.stack #trayhead .tname small, body.stack #trayhead .tcall { display: none; }
+body.stack .drawer { width: calc(100% - 12px); }  body.stack .drawer.left { left: 6px; }  body.stack .drawer.right, body.stack .popover { right: 6px; }
+body.stack .seatrow { grid-template-columns: repeat(3, 1fr); }
+body.stack #offerbox { max-width: calc(100% - 12px); top: calc(var(--hud-h) + 56px); }
+body.stack .ctiles.n4 { grid-template-columns: repeat(4, 1fr); }
 
 /* ===== one tapestry: every printed panel on the board and player board is a knitted patch sewn onto the sky =====
    cream wool with a faint knit, running-stitch inset borders, fair-isle trims (zigzag on cherry, cross-stitch on pine),
@@ -747,3 +746,71 @@ body.anim-instant .hot::after, body.anim-instant .cell.hotp::after { animation: 
 #layer .gwrow { pointer-events: none; } #layer .gwrow > * { pointer-events: auto; }
 .qsart.grid i { height: 34px; width: 34px; }
 .qsnav > span { display: flex; align-items: center; }
+
+/* ===== mobile & tablet ===== */
+/* notches and rounded corners: the whole game sits inside the safe area */
+#app { top: env(safe-area-inset-top, 0px); left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); bottom: env(safe-area-inset-bottom, 0px); }
+/* touch: bigger targets, no sticky hover lifts, no text selection or callouts while playing */
+body.touch #app { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+body.touch .tool { min-width: 40px; min-height: 40px; }
+body.touch #layer .tilewrap:hover, body.touch #layer .cardslot:hover, body.touch #layer .omen:hover, body.touch #tray .fc:hover, body.touch #decide .ctile:hover,
+body.touch .chair.full:hover, body.touch #tray .cell .tile:hover, body.touch #layer .piece:hover, body.touch #static .locwrap:hover { translate: none; filter: none; }
+body.touch #decide .opt, body.touch #decide .ctile { min-height: 44px; }
+/* long-press viewer */
+#zoom.touchzoom { position: fixed; inset: 0; z-index: 9998; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; box-sizing: border-box;
+  background: rgba(12,26,18,.72); pointer-events: auto; filter: none; left: 0 !important; top: 0 !important; }
+#zoom.touchzoom .zf { filter: drop-shadow(6px 14px 18px rgba(0,0,0,.5)); }
+#zoom.touchzoom .zcap { max-width: min(420px, calc(100vw - 32px)); }
+#zoom .zhint { display: none; } #zoom.touchzoom .zhint { display: block; font: 600 12px/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: rgba(251,246,232,.75); }
+
+/* stacked layout on tablets in portrait: same arrangement as a phone, with room to breathe */
+body.stack:not(.phone) { --hud-h: 52px; --peek: 56px; }
+body.stack:not(.phone) #hudlogo { display: block; width: 150px; } body.stack:not(.phone) #status .phase { display: inline; }
+body.stack:not(.phone) .chip { grid-template-columns: 46px auto; padding: 6px 12px 6px 6px; } body.stack:not(.phone) .chip .por { height: 46px; }
+body.stack:not(.phone) .chip .nm b { font-size: 17px; } body.stack:not(.phone) .chip .sc { font-size: 15px; }
+body.stack:not(.phone) #decide { left: 50%; right: auto; width: min(640px, calc(100% - 24px)); transform: translateX(-50%); max-height: 40%; }
+body.stack:not(.phone) #tray { height: 50%; }
+/* phones in portrait: the player board scrolls sideways at a readable size */
+body.stack.phone #traybody { overflow-x: auto; overflow-y: auto; -webkit-overflow-scrolling: touch; justify-content: flex-start; scroll-snap-type: x proximity; }
+body.stack.phone #pbwrap { flex-shrink: 0; }
+body.stack.phone #decide .ctiles { gap: 6px; }
+
+/* short layout: phones in landscape */
+body.short { --hud-h: 40px; --peek: 42px; --rail-w: 74px; --decide-w: min(320px, 40vw); }
+body.short #hud { gap: 6px; padding: 0 8px; } body.short #hudlogo { display: none; }
+body.short #status .phase, body.short #status .turn small, body.short #status .night small { display: none; } body.short #status .night b { font-size: 16px; }
+body.short .tool span, body.short .tools .sep { display: none; } body.short .tool { min-width: 36px; min-height: 36px; padding: 0 3px; } body.short .tool .ico { width: 20px; height: 20px; }
+body.short #rail { top: calc(var(--hud-h) + 4px); left: 4px; width: var(--rail-w); gap: 5px; max-height: calc(100% - var(--hud-h) - var(--peek) - 12px); }
+body.short .chip { grid-template-columns: 1fr; justify-items: center; padding: 4px 2px; gap: 2px; border-left-width: 4px; }
+body.short .chip .nm, body.short .chip .rs { display: none; } body.short .chip .por { grid-row: auto; height: 36px; }
+body.short .chip .sc { font-size: 12px; gap: 3px; } body.short .chip .sc > span:not(.tot) { display: none; } body.short .chip.turn::after { display: none; }
+body.short .chip.acting { transform: translateX(4px); }
+body.short #decide { top: calc(var(--hud-h) + 4px); right: 4px; bottom: calc(var(--peek) + 4px); max-height: none; overflow-y: auto; padding: 10px 12px; }
+body.short #decide .ctiles { gap: 6px; } body.short #decide h3, body.short #decide .who { font-size: 15px; }
+body.short #tray:not(.peek) { height: calc(100% - var(--hud-h) - 4px); }
+body.short #trayhead { height: 38px; } body.short #tray.peek #trayhead { height: var(--peek); } body.short #trayhead .tname small, body.short #trayhead .tsum { display: none; }
+body.short #handoff { top: calc(var(--hud-h) + 4px); padding: 4px 26px 4px 14px; } body.short #handoff b { font-size: 22px; } body.short #handoff .por { margin-top: -8px; }
+body.short #aisay { bottom: calc(var(--peek) + 8px); font-size: 13px; padding: 5px 14px 5px 8px; }
+body.short .drawer { top: calc(var(--hud-h) + 4px); bottom: 4px; max-height: none; }
+/* dialogs that must fit short screens */
+.dialog { max-height: calc(100% - 16px); }
+.qsbox { max-height: calc(100% - 16px); overflow-y: auto; }
+body.short .qsart { height: 70px; } body.short .qsart.grid { grid-template-columns: repeat(3, 22px); grid-auto-rows: 22px; } body.short .qsart.grid i { width: 22px; height: 22px; } body.short .qsart.grid i .ico { width: 16px; height: 16px; }
+body.short .qsbox p { min-height: 0; font-size: 14px; } body.short .qsbox h3 { font-size: 22px; margin: 4px 0; }
+body.stack.phone .fcard, body.short .fcard { width: 140px; padding: 28px 8px 10px; } body.stack.phone .fcard .pile, body.short .fcard .pile { width: 56px; }
+body.stack.phone .fcard .pile .bar, body.short .fcard .pile .bar { height: 70px; }
+body.short .finale .fcard .pile .bar { height: 56px; }
+body.stack #tray.peek, body.stack:not(.phone) #tray.peek { height: var(--peek); }
+/* stacked: the decision panel has a fixed height (scrolling inside), matching the space the board leaves for it */
+body.stack #decide { height: 42%; max-height: none; overflow-y: auto; box-sizing: border-box; }
+body.stack:not(.phone) #decide { height: 38%; }
+/* setup on a phone held sideways: shorter portraits, no taglines, so Begin is on screen */
+body.short #setup .dialog { padding: 10px 16px 12px; } body.short #setup .dialog h2 { margin: 2px 0 6px; font-size: 14px; } body.short #setup .dlogo { height: 34px; }
+body.short .pchoice .pimg { aspect-ratio: 5 / 3; } body.short .pchoice .pnm i { display: none; } body.short .pchoice .pnm { padding: 3px 4px 0; } body.short .pchoice .pnm b { font-size: 14px; }
+body.short .pchoice .pk { padding: 4px; } body.short #setup .note { display: none; } body.short #setup .go { margin-top: 8px; padding: 10px; }
+/* settings: the speed label sits above its buttons on narrow screens */
+body.stack .speedctl, body.short .speedctl { flex-wrap: wrap; } body.stack .speedctl .cl, body.short .speedctl .cl { flex-basis: 100%; }
+/* finale on phones: two crew members per row */
+body.stack.phone .fgrid { gap: 10px; } body.stack.phone .fcard { width: calc(50% - 8px); box-sizing: border-box; }
+body.stack.phone .finale .ftitle { font-size: 30px; } body.stack.phone .fcard .notes { min-height: 40px; font-size: 11.5px; }
+body.stack.phone .fgrid { margin-top: 38px; row-gap: 40px; }
