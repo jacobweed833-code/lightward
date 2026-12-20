@@ -860,3 +860,33 @@ body.short .fcard .ftotal b { font-size: 30px; }
 /* the chooser spans the screen on every stacked layout (phones, an upright unfolded Fold, tablets in portrait) */
 body.stack #offerbox { left: 8px; right: 8px; transform: none; width: auto; max-width: 760px; margin: 0 auto; top: calc(var(--hud-h) + 52px); }
 body.stack .orow { flex-wrap: wrap; }
+
+/* ---- present tiles: bigger, bolder icons (the pills were mostly empty space around a tiny glyph) ---- */
+.tile .fr { inset: 4.5cqw; border-width: 1.3cqw; border-radius: 4cqw; }
+.tile .stack { inset: 7.5cqw; }
+.tile .pill { height: 30cqw; border-radius: 15cqw; gap: 1.2cqw; border-width: .8cqw; padding: 0 2cqw; box-sizing: border-box; }
+.tile .pill svg, .tile .pill .ico, .tile .row .ico + .ico, .tile .pill .ico { width: 24cqw; height: 24cqw; }
+.tile .pill .num { font: 800 21cqw/1 var(--font-num); letter-spacing: -.02em; }
+.tile .pill .plus { font: 700 12cqw/1 var(--font-ui); }
+.tile .pill .big { font: 700 11cqw/1 var(--font-ui); }
+.tile .slot { width: 22cqw; height: 22cqw; border-width: 1.8cqw; }
+.tile .slot svg.ghost { width: 14cqw; height: 14cqw; opacity: .7; }
+/* named presents: a taller action row and bigger title; the rule text stays in the tooltip/zoom */
+.tile .stack.sp { inset: 6.5cqw; gap: 2cqw; }
+.tile .title { height: 15cqw; padding: 0 1.5cqw; }
+.tile .title i { width: 11cqw; height: 11cqw; } .tile .title i svg { width: 8.5cqw; height: 8.5cqw; }
+.tile .title span { font-size: 6.6cqw; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .row { height: 26cqw; border-radius: 13cqw; padding: 0 1.2cqw 0 3cqw; gap: 1cqw; border-width: .8cqw; }
+.tile .row svg, .tile .row .ico { width: 18cqw; height: 18cqw; }
+.tile .row .num { font: 800 15cqw/1 var(--font-num); }
+.tile .row .plus { font: 700 9cqw/1 var(--font-ui); }
+.tile .row .slot { width: 19cqw; height: 19cqw; border-width: 1.5cqw; }
+.tile .row .slot svg.ghost { width: 11cqw; height: 11cqw; }
+.tile .rule { font-size: 6.6cqw; line-height: 1.15; overflow: hidden; }
+.tile .row:has(.plus) svg:not(.ghost), .tile .row:has(.plus) .ico { width: 14.5cqw; height: 14.5cqw; }
+.tile .row:has(.plus) .num { font-size: 12cqw; }
+.tile .row:has(.plus) .plus { font-size: 7cqw; }
+.tile .row > * { flex-shrink: 0; } .tile .row { overflow: hidden; }
+.tile .rule { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; padding-top: 2cqw; }
+/* the presents fill their chimney opening on the player board instead of floating small inside it */
+.pboard .flue .tile { inset: .55cqw; margin: auto; height: auto; max-height: calc(100% - 1.1cqw); }

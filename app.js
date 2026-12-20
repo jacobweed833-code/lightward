@@ -379,7 +379,7 @@ function render() {
   if (!S) return;
   const rt0 = performance.now(); RSTAT.n++;
   renderedSig = sigOf(S);
-  if (window.MUSIC) MUSIC.setMood($('#title') ? 'title' : S.over ? 'victory' : S.year >= 6 ? 'rush' : 'workshop');
+  if (window.MUSIC) MUSIC.setMood($('#title') || $('#setup.on') || S.phase === 'setup' ? 'title' : S.over ? 'victory' : S.year >= 6 ? 'rush' : 'workshop');
   document.body.classList.toggle('my-turn', !!myDecision());
   autoTray();
   renderStatus(); renderBoard(); renderPrompt(); renderOffer(); renderPlayers(); renderTray(); renderLog();
