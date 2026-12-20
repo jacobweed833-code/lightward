@@ -264,7 +264,17 @@ const TOUCH = matchMedia('(hover: none), (pointer: coarse)').matches;
 function applyLayout() { const m = layoutMode(); ['stack', 'short', 'wide'].forEach((k) => document.body.classList.toggle(k, k === m)); document.body.classList.toggle('touch', TOUCH); document.body.classList.toggle('phone', Math.min(innerWidth, innerHeight) < 560);
   document.body.classList.toggle('cmp', m === 'stack' && (Math.min(innerWidth, innerHeight) < 560 || innerHeight < 900)); }   // compact setup rows when the big cards would not fit
 applyLayout();
-function applyView() { $('#stage').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; }
+// Touch devices: the board is only promoted to its own GPU layer while it is moving (pan, pinch, glide). Once it
+// settles for a moment the promotion is dropped so the phone redraws it once, crisply, at the new zoom, instead of
+// holding an oversized layer (the cause of blank squares and lag when zoomed in on phones).
+let mvT = 0;
+function applyView() {
+  const st = $('#stage'); st.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
+  if (TOUCH) { st.classList.add('moving'); clearTimeout(mvT); mvT = setTimeout(() => st.classList.remove('moving'), 220); }
+}
+// deepest zoom: on phones keep the board's drawn size near 2 device pixels per board pixel (still sharp; the old
+// 1.6x limit drew it at ~4x on a high-density screen, far more than a phone GPU keeps up with)
+const maxZoom = () => TOUCH ? Math.max(2 / (devicePixelRatio || 1), 0.45) : 1.6;
 // glide the board view to a target (pan + zoom) over ~300 ms; instant at the Instant speed or with reduced motion
 let svRaf = 0;
 function smoothView(t) {
@@ -303,29 +313,32 @@ function fitBoard() {
 }
 (function initPanZoom() {
   const w = $('#boardwrap'); const ptrs = new Map(); let drag = null, pinch = null;
-  const zoomAt = (mx, my, k) => { const ns = Math.min(1.6, Math.max(0.05, view.s * k)); const f = ns / view.s; view.x = mx - (mx - view.x) * f; view.y = my - (my - view.y) * f; view.s = ns; applyView(); };
+  // keep some of the board under the middle of the free area, so it can never be dragged away into empty cloth
+  let fr = null; const clampView = () => { const r = fr || freeRect(), B = G.bounds, cx = (r.l + r.r) / 2, cy = (r.t + r.b) / 2;
+    view.x = Math.min(cx - B.x0 * view.s, Math.max(cx - B.x1 * view.s, view.x)); view.y = Math.min(cy - B.y0 * view.s, Math.max(cy - B.y1 * view.s, view.y)); };
+  const zoomAt = (mx, my, k) => { const ns = Math.min(maxZoom(), Math.max(0.05, view.s * k)); const f = ns / view.s; view.x = mx - (mx - view.x) * f; view.y = my - (my - view.y) * f; view.s = ns; clampView(); applyView(); };
   w.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   w.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.hot, button, .ms, .letter.pick')) return;
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); fr = freeRect();
     if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; w.classList.add('drag'); }
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: view.s }; drag = null; }
   });
   window.addEventListener('pointermove', (e) => {
     if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.s * d / pinch.d) / view.s); return; }
-    if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; applyView(); }
+    if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; clampView(); applyView(); }
   });
   // double-tap the board (touch): zoom in 2.2x on that spot; double-tap again when zoomed in: back to fit
   let lastTap = null;
   const up = (e) => {
     const d = drag, wasPinch = !!pinch;
-    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { drag = null; w.classList.remove('drag'); }
+    ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; if (!ptrs.size) { drag = null; fr = null; w.classList.remove('drag'); }
     if (e.pointerType === 'mouse' || !d || wasPinch || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) { lastTap = null; return; }   // touch only: desktop has the wheel
     const now = performance.now();
     if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
       lastTap = null; const v = Object.assign({}, view); fitBoard(); const fit = view.s; Object.assign(view, v); applyView();
-      if (view.s < fit * 1.6) { const k = 2.2, t = { s: view.s * k, x: e.clientX - (e.clientX - view.x) * k, y: e.clientY - (e.clientY - view.y) * k }; smoothView(t); } else smoothFit();
+      if (view.s < fit * 1.6) { const k = Math.min(2.2, maxZoom() / view.s), t = { s: view.s * k, x: e.clientX - (e.clientX - view.x) * k, y: e.clientY - (e.clientY - view.y) * k }; smoothView(t); } else smoothFit();
     } else lastTap = { t: now, x: e.clientX, y: e.clientY };
   };
   window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);

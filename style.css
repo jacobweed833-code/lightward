@@ -890,3 +890,18 @@ body.stack .orow { flex-wrap: wrap; }
 .tile .rule { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; padding-top: 2cqw; }
 /* the presents fill their chimney opening on the player board instead of floating small inside it */
 .pboard .flue .tile { inset: .55cqw; margin: auto; height: auto; max-height: calc(100% - 1.1cqw); }
+
+/* ---- touch devices: lean compositing. Desktop promotes many board parts to their own GPU layers for silky
+   animation; a phone runs out of GPU memory doing that (blank squares that never fill in, lag when zoomed).
+   On touch: one layer for the board and only while it moves, nothing promoted inside it, no looping glows. ---- */
+body.touch #stage { will-change: auto; }
+body.touch #stage.moving { will-change: transform; }
+body.touch #boardbase, body.touch #static, body.touch #layer, body.touch #layer .phase,
+body.touch #layer .phase .vmeeple, body.touch #layer .omen.now::after,
+body.touch .hot::after, body.touch .cell.hotp::after, body.touch #trayhead .tcall::after,
+body.touch #tray, body.touch #rail, body.touch #decide, body.touch #hud { will-change: auto; }
+body.touch #stage *, body.touch #stage *::before, body.touch #stage *::after { animation-iteration-count: 1 !important; }
+body.touch .hot::after, body.touch .cell.hotp::after { animation: none; opacity: .85; }
+body.touch #layer .phase, body.touch #layer .phase .vmeeple { animation: none; }
+body.touch .hot::after { box-shadow: 0 0 26px 8px rgba(254,229,71,.6); }
+body.touch .hot { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(254,229,71,.16); }
