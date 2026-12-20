@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lightward</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="a/ic/Lantern.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand"><img class="wl" src="a/ui/wingL.png" alt=""><span>LIGHTWARD</span><img class="wr" src="a/ui/wingR.png" alt=""></div>
+    <div id="status"></div>
+    <div class="spacer"></div>
+    <div class="ctl speedctl" title="How quickly AI players move"><span class="cl">AI</span>
+      <select id="speed"><option value="1600">Slow</option><option value="300" selected>Normal</option><option value="60">Fast</option></select>
+      <button class="pip" data-v="1600" title="Slow">●</button><button class="pip" data-v="300" title="Normal">●●</button><button class="pip" data-v="60" title="Fast">●●●</button></div>
+    <span class="sep"></span>
+    <label class="seal tog" title="Follow turns: show each player's Bonfire as they act"><input type="checkbox" id="follow"><img src="a/ui/s_follow.png" alt="Follow turns"></label>
+    <label class="seal tog" title="Boards on table: lay the player boards beside the main board"><input type="checkbox" id="tableMode"><img src="a/ui/s_table.png" alt="Boards on table"></label>
+    <span class="sep"></span>
+    <button id="btnMusic" class="seal" title="Music"><img src="a/ui/s_music.png" alt="Music"></button><input type="range" id="mvol" class="thread" min="0" max="1" step="0.05" title="Music volume">
+    <button id="btnSound" class="seal" title="Sound effects"><img src="a/ui/s_sound.png" alt="Sound"></button><input type="range" id="vol" class="thread" min="0" max="1" step="0.05" title="Sound effects volume">
+    <span class="sep"></span>
+    <button id="btnMine" class="seal" title="My board: zoom to your player board (or double-click any board)"><img src="a/ui/s_mine.png" alt="My board"></button>
+    <button id="btnZoomFit" class="seal" title="Fit table: show the whole table"><img src="a/ui/s_fit.png" alt="Fit table"></button>
+    <button id="btnUndo" class="slab" title="Undo your last decision"><img src="a/ui/s_undo.png" alt="">Undo</button>
+    <button id="btnNew" class="slab" title="Start a new game"><img src="a/ui/s_new.png" alt="">New game</button>
+  </header>
+  <main id="main">
+    <section id="table">
+      <div id="boardwrap"><div id="stage"><img id="boardimg" src="a/board.jpg" alt=""><div id="layer"></div><div id="mats"></div></div></div>
+      <div id="playerArea"></div>
+    </section>
+    <aside id="side">
+      <div id="prompt"></div>
+      <div id="players"></div>
+      <div id="logwrap"><div class="h">Game log</div><div id="log"></div></div>
+    </aside>
+  </main>
+  <div id="zoom"></div>
+  <div id="setup" class="modal"></div>
+  <div id="over" class="modal"></div>
+</div>
+<script>
+window.LW_SITE = true;
+window.LW_FIREBASE = { apiKey: "AIzaSyAOUAMjBDhF7koc4KkPlUaSXvBMV0yTi2Y", authDomain: "lightward-34600.firebaseapp.com", projectId: "lightward-34600", storageBucket: "lightward-34600.firebasestorage.app", messagingSenderId: "909512072746", appId: "1:909512072746:web:00801e7888e4dec18c2d53" };
+window.__lwReady = new Promise((r) => { window.__lwResolve = r; });
+window.claude = { use: (n) => window.__lwReady.then((x) => (n === 'db' ? x.db : n === 'user' ? x.user : null)) };
+</script>
+<script src="fb-bundle.js"></script>
+<script src="pack-misc.js"></script>
+<script src="pack-cards.js"></script>
+<script src="pack-tiles.js"></script>
+<script src="sfx.js"></script>
+<script src="music.js"></script>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

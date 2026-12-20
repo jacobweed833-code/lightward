@@ -790,6 +790,8 @@ function showTitle(opts) {
   if (opts.resume) btn(C.ui.cont, 'tb main', () => leave(() => { if (titleBoot) { titleBoot = false; step(); } }));
   btn(opts.resume ? C.ui.newGame : C.ui.begin, 'tb' + (opts.resume ? '' : ' main'), () => leave(() => showSetup()));
   btn(C.ui.playOnline, 'tb', () => leave(() => showOnline()));
+  // on the website, the original Lightward stays playable in classic/ (the playtest copy has no such folder)
+  if (/github\.io$/.test(location.hostname) || window.LW_CLASSIC_LINK) { const a = el('a', 'classic', 'Play the original <b>Lightward</b> →'); a.href = 'classic/'; t.querySelector('.mark').appendChild(a); }
   // gentle snowfall
   const cv = t.querySelector('canvas'), cx = cv.getContext('2d'); let W, H; const flakes = [];
   const lay = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; lay(); addEventListener('resize', lay);
