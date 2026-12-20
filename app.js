@@ -256,11 +256,13 @@ async function showOver() {
 const view = { s: 0.3, x: 0, y: 0 };
 // layout modes, chosen by the screen's shape: stacked (phones and tablets in portrait), short (phones in landscape),
 // wide (everything else). Body classes carry the mode to CSS; touch adds bigger targets and long-press inspection.
-const layoutMode = () => { const W = innerWidth, H = innerHeight; if (H < 520 && W > H) return 'short'; if (W < 760 || (H > W && W < 1100)) return 'stack'; return 'wide'; };   // any short, wide screen is a phone on its side
+// short: phones on their side, and small landscape screens such as an unfolded Galaxy Z Fold (about 840 x 630)
+const layoutMode = () => { const W = innerWidth, H = innerHeight; if (W > H && (H < 520 || (W < 1000 && H < 800))) return 'short'; if (W < 760 || (H > W && W < 1100)) return 'stack'; return 'wide'; };
 const mobile = () => layoutMode() === 'stack';
 const short = () => layoutMode() === 'short';
 const TOUCH = matchMedia('(hover: none), (pointer: coarse)').matches;
-function applyLayout() { const m = layoutMode(); ['stack', 'short', 'wide'].forEach((k) => document.body.classList.toggle(k, k === m)); document.body.classList.toggle('touch', TOUCH); document.body.classList.toggle('phone', Math.min(innerWidth, innerHeight) < 560); }
+function applyLayout() { const m = layoutMode(); ['stack', 'short', 'wide'].forEach((k) => document.body.classList.toggle(k, k === m)); document.body.classList.toggle('touch', TOUCH); document.body.classList.toggle('phone', Math.min(innerWidth, innerHeight) < 560);
+  document.body.classList.toggle('cmp', m === 'stack' && (Math.min(innerWidth, innerHeight) < 560 || innerHeight < 900)); }   // compact setup rows when the big cards would not fit
 applyLayout();
 function applyView() { $('#stage').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`; }
 // glide the board view to a target (pan + zoom) over ~300 ms; instant at the Instant speed or with reduced motion

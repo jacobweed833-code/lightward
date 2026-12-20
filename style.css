@@ -815,22 +815,22 @@ body.stack.phone .fgrid { gap: 10px; } body.stack.phone .fcard { width: calc(50%
 body.stack.phone .finale .ftitle { font-size: 30px; } body.stack.phone .fcard .notes { min-height: 40px; font-size: 11.5px; }
 body.stack.phone .fgrid { margin-top: 38px; row-gap: 40px; }
 /* setup on phones held upright: one compact row per crew member (portrait · name · who plays), everything on screen */
-body.stack.phone .seatrow { grid-template-columns: 1fr; gap: 6px; }
-body.stack.phone .pchoice { flex-direction: row; align-items: center; border-width: 2px; border-left: 6px solid var(--pc); box-shadow: 0 2px 0 rgba(36,39,44,.18); }
-body.stack.phone .pchoice:hover { transform: none; }
-body.stack.phone .pchoice .pimg { flex: none; width: 58px; height: 58px; aspect-ratio: auto; border-bottom: 0; background-position: center 12%; }
-body.stack.phone .pchoice .pnm { flex: 1; min-width: 0; padding: 4px 6px; } body.stack.phone .pchoice .pnm b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } body.stack.phone .pchoice .pnm i { display: none; }
-body.stack.phone .pchoice .pk { flex: none; flex-wrap: nowrap; gap: 3px; padding: 4px 6px 4px 0; }
-body.stack.phone .kb { padding: 7px 7px; font-size: 11.5px; min-height: 32px; }
-body.stack.phone #setup .dialog { padding: 12px 12px 14px; } body.stack.phone #setup .dialog h2 { margin: 2px 0 8px; font-size: 14px; }
-body.stack.phone #setup .go { margin-top: 10px; }
+body.cmp .seatrow { grid-template-columns: 1fr; gap: 6px; }
+body.cmp .pchoice { flex-direction: row; align-items: center; border-width: 2px; border-left: 6px solid var(--pc); box-shadow: 0 2px 0 rgba(36,39,44,.18); }
+body.cmp .pchoice:hover { transform: none; }
+body.cmp .pchoice .pimg { flex: none; width: 58px; height: 58px; aspect-ratio: auto; border-bottom: 0; background-position: center 12%; }
+body.cmp .pchoice .pnm { flex: 1; min-width: 0; padding: 4px 6px; } body.cmp .pchoice .pnm b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } body.cmp .pchoice .pnm i { display: none; }
+body.cmp .pchoice .pk { flex: none; flex-wrap: nowrap; gap: 3px; padding: 4px 6px 4px 0; }
+body.cmp .kb { padding: 7px 7px; font-size: 11.5px; min-height: 32px; }
+body.cmp #setup .dialog { padding: 12px 12px 14px; } body.cmp #setup .dialog h2 { margin: 2px 0 8px; font-size: 14px; }
+body.cmp #setup .go { margin-top: 10px; }
 /* sideways phones: five small cards in a row, buttons stacked under each */
 body.short .seatrow { grid-template-columns: repeat(5, 1fr); gap: 6px; } body.short .kb { padding: 5px 6px; font-size: 10.5px; }
-body.stack.phone .pchoice { display: grid; grid-template-columns: 58px 1fr; grid-template-rows: auto auto; align-items: center; }
-body.stack.phone .pchoice .pimg { grid-row: 1 / 3; height: 62px; }
-body.stack.phone .pchoice .pnm { padding: 5px 8px 0; } body.stack.phone .pchoice .pnm b { font-size: 16px; }
-body.stack.phone .pchoice .pk { justify-content: flex-start; padding: 3px 8px 6px; }
-body.stack.phone .kb { padding: 6px 9px; min-height: 30px; }
+body.cmp .pchoice { display: grid; grid-template-columns: 58px 1fr; grid-template-rows: auto auto; align-items: center; }
+body.cmp .pchoice .pimg { grid-row: 1 / 3; height: 62px; }
+body.cmp .pchoice .pnm { padding: 5px 8px 0; } body.cmp .pchoice .pnm b { font-size: 16px; }
+body.cmp .pchoice .pk { justify-content: flex-start; padding: 3px 8px 6px; }
+body.cmp .kb { padding: 6px 9px; min-height: 30px; }
 /* the over-the-board chooser (keep a letter, pick a Mall Santa) always stays on screen and scrolls if it must */
 #offerbox { max-height: calc(100% - var(--hud-h) - var(--peek) - 30px); overflow-y: auto; overscroll-behavior: contain; }
 body.stack #offerbox { max-height: calc(100% - var(--hud-h) - 56px - var(--peek) - 10px); }
@@ -854,3 +854,9 @@ body.stack.phone #offerbox { left: 6px; right: 6px; transform: none; width: auto
 body.short .finale .ftitle { font-size: 26px; margin-top: 0; } body.short .finale .fsub { margin: 2px 0 6px; font-size: 14px; } body.short .finale .dtitle { display: none; }
 body.short .fgrid { margin-top: 34px; } body.short .fcard .fhead .vmeeple { --mh: 40px !important; height: 40px; } body.short .fcard .notes { min-height: 0; }
 body.short .fcard .ftotal b { font-size: 30px; }
+/* short phone screens (a folded Fold inside an app): slimmer setup rows so Begin stays on screen */
+@media (max-height: 640px) { body.cmp .seatrow { gap: 4px; } body.cmp .pchoice .pimg { height: 50px; } body.cmp .kb { min-height: 28px; padding: 5px 8px; }
+  body.cmp #setup .dialog { padding: 8px 10px 10px; } body.cmp #setup .dlogo { height: 30px; } body.cmp #setup .go { margin-top: 6px; padding: 10px; } }
+/* the chooser spans the screen on every stacked layout (phones, an upright unfolded Fold, tablets in portrait) */
+body.stack #offerbox { left: 8px; right: 8px; transform: none; width: auto; max-width: 760px; margin: 0 auto; top: calc(var(--hud-h) + 52px); }
+body.stack .orow { flex-wrap: wrap; }

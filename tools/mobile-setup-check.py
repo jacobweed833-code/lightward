@@ -1,7 +1,7 @@
 # Setup screen check at common phone and tablet sizes: the crew rows and Begin must be on screen.
 import asyncio, json
 from playwright.async_api import async_playwright
-SIZES = [(360, 640), (375, 667), (390, 844), (412, 915), (360, 560), (412, 700), (640, 360), (740, 360), (844, 390), (915, 412), (768, 1024)]
+SIZES = [(411, 658), (411, 570), (841, 631), (631, 841), (832, 750), (360, 640), (375, 667), (390, 844), (412, 915), (360, 560), (412, 700), (640, 360), (740, 360), (844, 390), (915, 412), (768, 1024)]
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
