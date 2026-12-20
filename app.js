@@ -1371,14 +1371,16 @@ function applyTray() {
 const LAYOUT = { hud: 52 };
 function measureLayout() { const h = $('#hud'); if (h) LAYOUT.hud = h.offsetHeight || LAYOUT.hud; }
 function trayTarget() { const ih = innerHeight, hud = LAYOUT.hud; if (short()) return ih - hud - 4; return trayState === 'large' ? Math.min(ih * 0.74, ih - hud - 12) : mobile() ? ih * 0.56 : Math.max(230, Math.min(ih * 0.38, 380)); }
-// the board is 2:1; size it so board + chairs + Mailbag fit the tray's width and height
+// the board is 1.37:1 (PBA); size it so board + chairs + Mailbag fit the tray's width and height
+const PBA = 1.37;   // player board width / height (2:1 before the rules card moved to the Turn order drawer)
 function sizeTray() {
   const t = $('#tray'); if (!t) return;
   const body = $('#traybody'); if (!body) return;
   // size from the tray's target height (CSS animates the height, so measuring mid-transition would be wrong)
   const H = trayTarget() - 44 - 26, W = trayState === 'peek' ? innerWidth : innerWidth - 24;
   const handW = $('#hand') && $('#hand').children.length ? Math.min(W * 0.32, Math.max(220, H * 1.2)) : 0;
-  let bh = mobile() ? Math.max(Math.min(H * 0.62, (W - 24) / 2), innerWidth < 560 ? Math.min(330, H * 0.7) : 0) : short() ? Math.max(150, Math.min(H - 20, (W - 24) / (2 + 0.3 + 0.55))) : Math.max(120, Math.min(H, (W - handW - 24) / (2 + 0.3)));
+  let bh = mobile() ? Math.max(Math.min(H * 0.7, (W - 24) / PBA), innerWidth < 560 ? Math.min(330, H * 0.72) : 0) : short() ? Math.max(150, Math.min(H - 20, (W - 24) / (PBA + 0.3 + 0.55))) : Math.max(120, Math.min(H, (W - handW - 24) / (PBA + 0.3)));
+  if (mobile() && innerWidth < 560) bh = Math.min(bh, (innerWidth - 20) / PBA);   // phones: the chairs sit below, so the board fits the screen's width
   t.style.setProperty('--pbh', bh + 'px');
   t.style.setProperty('--chs', ((bh - 8) / 3 / 270).toFixed(4));
   t.style.setProperty('--fs', Math.min(1.6, (bh * 0.8) / 163).toFixed(3));
@@ -1404,9 +1406,11 @@ function renderTray() {
   head.innerHTML = `<span class="tname">${piece('crew', P.key, 30)}<b>${esc(pname(p))}</b><small>Chimney Grid · Toy Sack · Mailbag</small></span>
     <span class="tsum">${ico('Glims')}${P.res.glims} ${ico('Wax')}${P.res.wax} ${LW.COLOURS.map((c) => ico(VAN_ICON[c]) + P.res[c]).join(' ')} ${ico('Greywing')}${P.gw} ${ico('Draw_Tribute_card')}${P.hand.length}</span>
     ${B.any ? '<span class="tcall">Your move is on this board</span>' : ''}
+    <button class="tref" title="Turn order: how to wrap a present, crew actions, night's end"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4h8M6 8h8M6 12h8"/><circle cx="2.6" cy="4" r=".9" fill="currentColor" stroke="none"/><circle cx="2.6" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="2.6" cy="12" r=".9" fill="currentColor" stroke="none"/></svg><span>Turn order</span></button>
     <span class="tbtns"><button data-s="peek" title="Tuck the board away">▾</button><button data-s="open" title="Show the board">▴</button><button data-s="large" title="Make the board big enough to read">⤢</button></span>`;
   head.querySelectorAll('.tbtns button').forEach((b) => { b.classList.toggle('on', b.dataset.s === trayState); b.onclick = (e) => { e.stopPropagation(); setTray(b.dataset.s); }; });
   head.onclick = () => { if (trayState === 'peek') setTray('open'); };
+  head.querySelector('.tref').onclick = (e) => { e.stopPropagation(); drawer('#drawer-ref'); };
   const wrap = $('#pbwrap'); wrap.innerHTML = '';
   // Santa Chairs A-C: each shows the act that is showing; a new Mall Santa bumps the others along A → B → C
   const chairs = el('div', 'chairs');
@@ -1420,9 +1424,8 @@ function renderTray() {
   wrap.appendChild(chairs);
   // the rooftop board
   const pb = el('div', `pboard ${pcls(p)}`);
-  let h = `<div class="roof art" style="background-image:url(assets/board/SKY.webp)"></div>`;
-  h += ['A', 'B', 'C'].map((s, k) => `<div class="vslot" style="top:calc(${k} * (100% + 4px) / 3)" data-tip="${esc(C.boardTips.vslot(s))}"><b>${s}</b></div>`).join('');   // lines up with Santa Chairs A-C beside the board
-  h += `<div class="rules" data-tip="${esc(C.boardTips.rules)}">${RULES_HTML}</div>`;
+  let h = ['A', 'B', 'C'].map((s, k) => `<div class="vslot" style="top:calc(${k} * (100% + 4px) / 3)" data-tip="${esc(C.boardTips.vslot(s))}"><b>${s}</b></div>`).join('');   // lines up with Santa Chairs A-C beside the board
+  h += '<div class="pbin"><div class="roof art" style="background-image:url(assets/board/SKY.webp)"></div>';   // the printed board, minus the rules card that used to fill its left third
   h += `<div class="market" data-tip="${esc(C.boardTips.market)}"><div class="lbl">Bargain Basement<small>buy · sell</small></div><div class="row">${['rose', 'violet', 'ivory', 'teal'].map((c) => `<span>${ico(VAN_ICON[c])}${C.toys[c].price}${ico('Glims', { cls: 'ck' })}</span>`).join('')}<span>${ico('Wax')}7${ico('Glims', { cls: 'ck' })}</span></div><div class="lbl">${ico('Exchanges', { line: true })} Trade</div><div class="row"><span>4${ico('Bone-dice')}</span><span class="eq">=</span><span>2${ico('Masks')}</span><span class="eq">=</span><span>1${ico('Dewgems')}</span><span class="eq">=</span><span>1${ico('Glowmurals')}</span></div></div>`;
   h += `<div class="plate">${piece('crew', P.key, 0)}<div><h4>${esc(pname(p))}</h4><p>${esc(cc.tag)}</p></div></div>`;
   h += '<div class="chimney"><div class="grid">';
@@ -1437,6 +1440,7 @@ function renderTray() {
     ${res(piece('elf', P.key, 0), P.gw, `${P.gwGen} to<br>hire`, 'Elves in your Toy Sack')}${res(piece('tree', P.key, 0), P.lanterns, 'left', 'Christmas Trees left to place')}
     ${res(piece('peek', P.key, 0), peeks, 'to place', P.omenTok.length ? `Peek tokens on ${P.omenTok.map((o) => C.night(S.omens.indexOf(o) + 2)).join(' and ')}` : 'Peek tokens')}${res(ico('Take_tiles_from_draft_row'), P.bag.length, 'in<br>Stocking', 'Presents in your Stocking')}
   </div></div>`;
+  h += '</div>';
   pb.innerHTML = h;
   pb.style.setProperty('--brick-img', `url(${F.AS}board/pb_brick.webp)`);
   pb.querySelectorAll('.cell').forEach((c) => { const g = +c.dataset.g; B.bind(c, 'g' + g); const cell = P.bf[g]; if (cell.tile) zoomable(c, zTile(cell.tile, cell, P.key), 240); });
@@ -1729,6 +1733,7 @@ function initHud() {
   $('#hudlogo').onclick = () => showTitle({ resume: !!(S && !S.over && !NET) });
   $('#rules').innerHTML = `<button class="go qsopen">${esc(C.quickstart.again)}: ${esc(C.quickstart.title.toLowerCase())}</button><h3>How to play</h3><p class="lede">Santa's missing. Christmas is still on. Six nights, Dec 19 to Christmas Eve. Score Christmas Cheer by delivering toys and Belief by answering letters; on Christmas Morning the bigger pile counts half.</p><div class="pbrules">${RULES_HTML}</div>
     <h4>The board</h4><ul><li><b>C9 bulb string:</b> the score track round the edge. Your bulb marks your Cheer, your envelope your Belief; the string lights up to the best score on the table.</li><li><b>Cheer Meter:</b> each delivery moves your pointer up. At 4, 6 and 8 it unlocks more of each toy's track action (left).</li><li><b>Sleigh Route:</b> your sled's progress; tailwinds pay Cheer to the first sleds past them.</li><li><b>Elves on the Shelf:</b> heights 4, 7 and 9, open up to your Cheer Meter.</li><li><b>Re-Gift Bin:</b> presents sent down the chimney, sorted by toy.</li></ul>`;
+  $('#refbody').innerHTML = `<div class="pbrules">${RULES_HTML}</div><p class="refmore">Full rules: <b>How to play</b> in the top bar.</p>`;
   $('#rules .qsopen').onclick = () => { drawer('#drawer-rules', false); quickStart(true); };
   document.querySelectorAll('[data-drawer]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); drawer(b.dataset.drawer); }; });
   document.querySelectorAll('.drawer .x').forEach((b) => { b.onclick = () => drawer('#' + b.closest('.drawer, .popover').id, false); });

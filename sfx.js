@@ -39,7 +39,7 @@ function init() {
   return true;
 }
 // browsers allow audio only after a click, tap or key press: unlock on the first one (and resume if suspended)
-['pointerdown', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, init, { passive: true }));
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => window.addEventListener(ev, init, { passive: true }));
 const ready = () => ctx && ctx.state === 'running' && !muted;
 const R = (a, b) => a + Math.random() * (b - a);
 
