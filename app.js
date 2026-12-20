@@ -256,7 +256,7 @@ async function showOver() {
 const view = { s: 0.3, x: 0, y: 0 };
 // layout modes, chosen by the screen's shape: stacked (phones and tablets in portrait), short (phones in landscape),
 // wide (everything else). Body classes carry the mode to CSS; touch adds bigger targets and long-press inspection.
-const layoutMode = () => { const W = innerWidth, H = innerHeight; if (W < 760 || (H > W && W < 1100)) return 'stack'; if (H < 520 && W > H) return 'short'; return 'wide'; };
+const layoutMode = () => { const W = innerWidth, H = innerHeight; if (H < 520 && W > H) return 'short'; if (W < 760 || (H > W && W < 1100)) return 'stack'; return 'wide'; };   // any short, wide screen is a phone on its side
 const mobile = () => layoutMode() === 'stack';
 const short = () => layoutMode() === 'short';
 const TOUCH = matchMedia('(hover: none), (pointer: coarse)').matches;
@@ -821,7 +821,7 @@ function choiceArt(o, pd) {
     case 'ashtile': return { shape: 'sq', art: `<div class="tf">${F.tileHTML(t.id)}</div>`, zoom: zTile(t.id) };
     case 'ash': case 'colour': return { shape: 'sq', art: `<div class="glyph">${t.c === 'wild' ? ico('Wild') : piece('toy-' + t.c, null, 54)}</div>`, sub: t.k === 'colour' ? T.toy(t.c) : `${T.suit(t.c)} bin` };
     case 'vcard': return { shape: 'card', art: scaled(F.msCardHTML(t.c, t.h), MSH[0], MSH[1], 98, 132), zoom: () => F.msCardHTML(t.c, t.h), zw: 260 };
-    case 'omen': { const o2 = S.omens[t.i]; return { shape: 'wide', art: scaled(F.adventHTML(o2, t.i + 2), ADV[0], ADV[1], 200, 129), zoom: () => F.adventHTML(o2, t.i + 2), zw: 520 }; }
+    case 'omen': { const o2 = S.omens[t.i]; const dw = ($('#decide') && $('#decide').clientWidth) || 340, ww = Math.max(110, Math.min(200, Math.floor((dw - 44) / 2) - 12)); return { shape: 'wide', art: scaled(F.adventHTML(o2, t.i + 2), ADV[0], ADV[1], ww, Math.round(ww * 129 / 200)), zoom: () => F.adventHTML(o2, t.i + 2), zw: 520 }; }
     case 'flight': return { shape: 'sq', art: `<div class="glyph">${actsHTML(LW.FLIGHT[t.row][t.j])}</div><span class="no">${t.row}</span>` };
     case 'breath': { const r = (LW.BREATH[t.col - 1] || [])[t.row]; return { shape: 'sq', art: `<div class="glyph">${r ? actsHTML(r) : ''}</div><span class="kt">${piece('sled', P.key, 26)}</span>` }; }
     case 'tilebag': return { shape: 'sq', art: '<div class="glyph"><span class="q">?</span></div>' };
@@ -883,18 +883,21 @@ function renderOffer() {
   head.appendChild(tg); box.appendChild(head);
   if (offerHidden) return;
   const row = el('div', 'orow');
+  // card sizes fit the screen: desktop sizes, smaller on phones (upright or sideways)
+  const sideways = short(), small = innerWidth < 560 || sideways;
+  const LW_ = sideways ? [128, 174] : small ? [150, 204] : [216, 294], MW = sideways ? [104, 141] : small ? [120, 162] : [170, 230];
   for (const o of pd.offer) {
     const mine = pd.opts.map((op, i) => [op, i]).filter(([op]) => op.target && (o.k === 'card' ? op.target.id === o.id : op.target.c === o.c));
     if (o.k === 'card') {
-      const col_ = el('div', 'ocard'); col_.innerHTML = scaled(F.letterHTML(o.id), LETTER[0], LETTER[1], 216, 294);
+      const col_ = el('div', 'ocard'); col_.innerHTML = scaled(F.letterHTML(o.id), LETTER[0], LETTER[1], LW_[0], LW_[1]);
       if (mine.length === 1) { col_.classList.add('pick'); col_.onclick = () => humanChoose(mine[0][1]); }
       const bs = el('div', 'obtns'); for (const [, i] of mine) { const b = el('button', 'opt', esc(C.ui.keep)); b.onclick = (e) => { e.stopPropagation(); humanChoose(i); }; bs.appendChild(b); }
       col_.appendChild(bs); row.appendChild(col_);
     } else {
       // a Mall Santa: both acts upright, pick one
       const col_ = el('div', 'ocard vis');
-      for (const [op, i] of mine) { const h = op.target.h === undefined ? (/:/.test(op.label) && op.label.indexOf(LW.VISIONS[o.c][5]) >= 0 ? 1 : 0) : op.target.h; const b = el('button', 'msbtn', scaled(F.msCardHTML(o.c, h), MSH[0], MSH[1], 170, 230)); b.title = T(op.label); b.onclick = () => humanChoose(i); col_.appendChild(b); }
-      if (!mine.length) col_.innerHTML = scaled(F.msCardHTML(o.c, 0), MSH[0], MSH[1], 170, 230) + scaled(F.msCardHTML(o.c, 1), MSH[0], MSH[1], 170, 230);
+      for (const [op, i] of mine) { const h = op.target.h === undefined ? (/:/.test(op.label) && op.label.indexOf(LW.VISIONS[o.c][5]) >= 0 ? 1 : 0) : op.target.h; const b = el('button', 'msbtn', scaled(F.msCardHTML(o.c, h), MSH[0], MSH[1], MW[0], MW[1])); b.title = T(op.label); b.onclick = () => humanChoose(i); col_.appendChild(b); }
+      if (!mine.length) col_.innerHTML = scaled(F.msCardHTML(o.c, 0), MSH[0], MSH[1], MW[0], MW[1]) + scaled(F.msCardHTML(o.c, 1), MSH[0], MSH[1], MW[0], MW[1]);
       row.appendChild(col_);
     }
   }
