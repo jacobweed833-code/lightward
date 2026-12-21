@@ -76,7 +76,7 @@ function slotHTML(cols, cell, small) {
     : c0 === 'wild' ? ' style="border-color:transparent;background:linear-gradient(rgba(251,246,232,.9),rgba(251,246,232,.9)) padding-box,var(--toy-wild) border-box"' : '';
   const ghost = cols.length > 1 || c0 === 'wild' ? 'Wild' : VAN_ICON[c0];
   const toy = cell && cell.van ? piece('toy-' + cell.van, null, 0, 'intile') : '';
-  return `<div class="slot"${ring}><svg class="ghost" aria-hidden="true"><use href="#${ghost}"/></svg>${toy}</div>`;
+  return `<div class="slot"${ring}>${ico(ghost, { cls: 'ghost' })}${toy}</div>`;
 }
 function tileHTML(id, cell, key) {
   const T = root.DATA.tiles[id]; if (!T) return '';
@@ -107,7 +107,7 @@ function tileTitle(id) {
 }
 
 // ---- North Pole locations ----
-const PULL_SEAL = (n) => `<svg viewBox="0 0 64 40" aria-hidden="true"><polygon class="p-holly" points="24,21 20.86,16.52 16.87,16.07 13.61,12.15 9.04,14.41 5.21,13.19 0.52,16.01 3.66,20.49 7.66,20.94 10.91,24.86 15.48,22.6 19.31,23.82 24,21"/><polygon class="p-holly" points="40,21 44.69,23.82 48.52,22.6 53.09,24.86 56.34,20.94 60.34,20.49 63.48,16.01 58.79,13.19 54.96,14.41 50.39,12.15 47.13,16.07 43.14,16.52 40,21"/><circle class="p-c" cx="21" cy="29" r="2.6"/><circle class="p-c" cx="43" cy="29" r="2.6"/><circle cx="32" cy="17" r="15" fill="#FBF6E8" stroke="#24272C" stroke-width="1.6"/><svg x="20" y="4" width="24" height="24" viewBox="0 0 32 32" class="colour c-Influence"><use href="#Influence"/></svg><circle cx="32" cy="31" r="8" fill="var(--brand-lemon)" stroke="#24272C" stroke-width="1.6"/><text x="32" y="31.5" text-anchor="middle" dominant-baseline="central" style="font:700 11px var(--font-num);fill:#24272C">${n}</text></svg>`;
+const PULL_SEAL = (n) => `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17.6" fill="var(--brand-lemon)" stroke="#24272C" stroke-width="2.4"/><text x="20" y="21" text-anchor="middle" dominant-baseline="central" style="font:800 23px var(--font-num);fill:#24272C">${n}</text></svg>`;
 const CHOOSE = {
   14: [['Draw_Tribute_card', 'Open 1 letter'], ['Fulfil_Tribute_card', 'Answer 1 letter'], ['Take_First_Player_token', 'Jingle Bell'], ['Reset_Tribute_row', 'Fresh mail']],
   15: [['Take_tiles_from_draft_row', 'Take X presents'], ['Clean_Ash_Pit', 'Discard X presents'], ['Replenish', 'New Gift Table'], ['Move_Vanities', 'Move toys']] };
@@ -115,12 +115,12 @@ function locHTML(dataIdx) {
   const D = root.DATA.locations[dataIdx]; const rg = D.region;
   const centre = !!CHOOSE[dataIdx];
   let h = `<div class="loc r-${rg}${centre ? ' centre' : ''}"><div class="art" style="background-image:url(${AS}loc/L${pad2(dataIdx)}.webp)"></div>`;
-  h += `<div class="banner"><i class="roundel">${ico(VAN_ICON[rg], { line: true })}</i><span>${esc(C.locations[dataIdx])}</span><i class="roundel">${ico(VAN_ICON[rg], { line: true })}</i></div>`;
+  h += `<div class="banner"><i class="roundel">${ico(VAN_ICON[rg])}</i><span>${esc(C.locations[dataIdx])}</span><i class="roundel">${ico(VAN_ICON[rg])}</i></div>`;
   h += `<div class="treeslot">${ico('Lantern', { line: true, mono: true })}</div>`;
   if (centre) h += `<div class="choose"><h5>${dataIdx === 15 ? 'Choose 2 different actions' : 'Choose different actions'}</h5><ul>${CHOOSE[dataIdx].map(([i, t]) => `<li>${ico(i)}${esc(t)}</li>`).join('')}</ul></div>`;
   h += '<div class="panel">';
   for (let lv = 0; lv < 4; lv++) {
-    // the Pull seal: the magnet (the Pull icon) between two holly sprigs, with the Pull needed on a disc below it
+    // the Pull needed for this level: a plain yellow disc with the number
     const seal = `<span class="seal" title="Pull ${lv + 1}">${PULL_SEAL(lv + 1)}</span>`;
     let body = '';
     if (dataIdx === 15) body = `<small>X =</small><span class="big">${lv + 1}</span>`;
@@ -142,7 +142,8 @@ function letterHTML(id, opts) {
   const suits = c.suits; const s0 = suits[0];
   const typeName = C.cardTypes[c.type] || c.type;
   const title = c.name ? (C.cardNames[c.name] || tx(c.name)) : typeName;
-  const disc = (s) => (s === 'wild' ? '<svg class="suit" viewBox="0 0 34 34"><use href="#toy-disc-wild"/></svg>' : `<svg class="suit" viewBox="0 0 34 34" style="--toy:var(--toy-${s});--toy-ink:var(--toy-${s}-ink)"><use href="#toy-disc-${s}"/></svg>`);
+  // the toy's own coloured sticker in a ring of its suit colour (wild: the four-colour ring)
+  const disc = (s) => `<i class="suit sdisc" style="--toy:${s === 'wild' ? 'var(--toy-wild)' : 'var(--toy-' + s + ')'}">${ico(s === 'wild' ? 'Wild' : VAN_ICON[s])}</i>`;
   const arts = s0 === 'wild' ? TOYS : suits;
   const art = `<div class="art${arts.length > 1 ? ' multi n' + arts.length : ''}">${arts.map((s) => `<i style="background-image:url(${AS}card/letter_${s}.webp)"></i>`).join('')}</div>`;
   const num = /^\d+$/.test(c.tribute_text);
