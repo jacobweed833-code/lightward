@@ -984,6 +984,7 @@ function animateDiff(root, scope) {
       if (n.dataset.snd === 'place') a.onfinish = () => snd('place'); else if (n.dataset.snd) snd(n.dataset.snd);
     } else if (!b) {
       if (flyClaims(k)) { n.style.opacity = 0; return; }
+      if (k.startsWith('lan-')) { plantTree(n, move); return; }
       if (!move) { n.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); return; }
       if (n.dataset.from === 'deck' && deck && p) {
         n.animate([{ translate: `${deck.x - p.x}px ${deck.y - p.y}px`, rotate: '-6deg', scale: 1.04 }, { translate: '0px 0px', rotate: '0deg', scale: .98, offset: .85 }, { translate: '0px 0px', scale: 1 }], { duration: 300, easing: 'cubic-bezier(.25,.7,.3,1)' }); snd('card');
@@ -1001,6 +1002,56 @@ function animateDiff(root, scope) {
     }
   });
   prevPos[scope] = now; diffReady[scope] = true;
+}
+
+// A Christmas Tree goes up: it drops in from above, lands with a squash and a puff of snow, its lights flash
+// on, a gold star pops on top and a burst of sparkle and confetti goes up, with its own whoosh-thump-jingle sound.
+function plantTree(n, move) {
+  SFX.play('tree');
+  const pc = n.firstElementChild || n;
+  const r = pc.getBoundingClientRect();
+  const onScreen = r.width > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight;
+  if (!move || !ANIM || !onScreen) { pc.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }); return; }
+  // staged at screen size, so it reads at any zoom: a big copy of the tree falls onto the spot, celebrates, then
+  // shrinks into the real piece on the board
+  let ov = $('#fxover'); if (!ov) { ov = el('div'); ov.id = 'fxover'; document.body.appendChild(ov); }
+  const BIG = Math.round(Math.max(96, Math.min(160, innerHeight * 0.17)));
+  const sx = r.left + r.width / 2, sb = r.bottom;
+  const w = el('div', 'bigtree', pc.outerHTML); const bp = w.firstElementChild; bp.style.setProperty('--mh', BIG + 'px'); bp.style.opacity = '';
+  Object.assign(w.style, { left: sx + 'px', top: sb + 'px' }); ov.appendChild(w);
+  pc.style.opacity = '0';
+  const T = (dy, sx_, sy_) => `translate(-50%,-100%) translateY(${dy}px) scale(${sx_},${sy_})`;
+  const fall = -(sb + BIG);
+  w.animate([
+    { transform: T(fall, .8, 1.2), easing: 'cubic-bezier(.55,0,1,.5)' },
+    { transform: T(0, 1.3, .68), offset: .5, easing: 'cubic-bezier(.2,.7,.4,1)' },
+    { transform: T(-BIG * .28, .9, 1.14), offset: .68, easing: 'cubic-bezier(.5,0,.6,1)' },
+    { transform: T(0, 1.08, .93), offset: .84 },
+    { transform: T(0, 1, 1) }], { duration: 880, fill: 'forwards' });
+  const at = (ms, fn) => setTimeout(fn, ms * ANIM / 1.45);
+  at(440, () => {   // landing: snow puff and a ground ring
+    sparks(ov, sx, sb - 4, 18, { cols: ['#FBF6E8', '#FFFFFF', '#DDE8F2', '#FBF6E8'], spread: 3.0, dist: BIG * 0.9, rise: 6, dur: 700, size: 10 });
+    const ring = el('div', 'fxring'); Object.assign(ring.style, { left: sx + 'px', top: (sb - 4) + 'px', width: BIG * 1.4 + 'px', height: BIG * 0.42 + 'px' }); ov.appendChild(ring);
+    ring.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: .9 }, { transform: 'translate(-50%,-50%) scale(1.6)', opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => ring.remove();
+  });
+  const top = sb - BIG;
+  at(640, () => {   // lights on, star on top, burst of sparkle and confetti
+    bp.animate([{ filter: 'brightness(1)' }, { filter: 'saturate(1.25) drop-shadow(0 0 18px #FEE547) drop-shadow(0 0 6px #FFF6C0)', offset: .2 }, { filter: 'drop-shadow(0 0 6px #FEE547)', offset: .5 }, { filter: 'saturate(1.25) drop-shadow(0 0 16px #FEE547) drop-shadow(0 0 5px #FFF6C0)', offset: .7 }, { filter: 'drop-shadow(0 0 7px #FEE547)' }], { duration: 1100, fill: 'forwards' });
+    glow(ov, sx, top + BIG * 0.5, BIG * 2.6, 'rgba(255,240,170,.95)', 1400); if (ov.lastElementChild !== w) ov.insertBefore(ov.lastElementChild, w);   // the glow sits behind the tree
+    const star = el('div', 'fxstar', '<svg viewBox="0 0 40 40"><path d="M20 2 L24.7 14.3 L38 15 L27.6 23.4 L31.2 36.4 L20 29 L8.8 36.4 L12.4 23.4 L2 15 L15.3 14.3 Z" fill="#FEE547" stroke="#24272C" stroke-width="2" stroke-linejoin="round"/></svg>');
+    const ss = Math.round(BIG * 0.42); Object.assign(star.style, { left: sx + 'px', top: (top + ss * 0.15) + 'px', width: ss + 'px', height: ss + 'px' }); ov.appendChild(star);
+    star.animate([{ transform: 'translate(-50%,-50%) scale(0) rotate(-140deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(1.5) rotate(12deg)', opacity: 1, offset: .22 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1, offset: .4 }, { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1, offset: .85 }, { transform: 'translate(-50%,-50%) scale(.5)', opacity: 0 }], { duration: 1500, easing: 'ease-out' }).onfinish = () => star.remove();
+    sparks(ov, sx, top + ss * 0.15, 34, { cols: ['#FEE547', '#D9363A', '#1F8A4C', '#FBF6E8'], spread: 6.2, dist: BIG * 1.5, rise: 40, dur: 1300, size: 10 });
+    sparks(ov, sx, top + ss * 0.15, 16, { cols: ['#FFF4B0', '#FEE547', '#FFFFFF', '#FEE547'], spread: 1.6, dist: BIG * 1.1, rise: 70, dur: 1000, size: 7 });
+  });
+  at(820, () => floatText(ov, sx, top - 30, esc(C.ui.treeLit || 'Tree lit!'), 'tree'));
+  at(1750, () => {   // shrink into the real piece on the board
+    const k = Math.max(0.05, r.height / BIG);
+    w.animate([{ transform: T(0, 1, 1), opacity: 1 }, { transform: T(0, k, k), opacity: 1, offset: .8 }, { transform: T(0, k, k), opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5,0,.7,1)', fill: 'forwards' })
+      .onfinish = () => { w.remove(); pc.style.opacity = ''; pc.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 220, easing: 'ease-out' }); };
+  });
+  setTimeout(() => { if (w.isConnected) { w.remove(); pc.style.opacity = ''; } }, 4000);   // never leave the board piece hidden
 }
 
 // ------------------------------------------------------------------ wrapping effects: bows, deliveries, Elves going on the Shelf, presents down the chimney
@@ -1436,11 +1487,13 @@ function renderTray() {
   h += '<span class="chev" style="left:97.4cqw;top:19cqw">›</span><span class="chev" style="left:97.4cqw;top:28.4cqw">›</span><span class="chev" style="left:97.4cqw;top:37.8cqw">›</span><span class="chev" style="left:71.6cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:81.2cqw;top:46.6cqw;transform:rotate(90deg)">›</span><span class="chev" style="left:90.8cqw;top:46.6cqw;transform:rotate(90deg)">›</span>';
   const peeks = Math.max(0, LW.omenTokMax(P) - P.omenTok.length);
   const res = (inner, n, small, t) => `<div class="res" title="${esc(t || '')}">${inner}<b>${n}</b>${small ? `<small>${small}</small>` : ''}</div>`;
+  // the Toy Sack, in three groups: the pantry (cookies, milk), the toys, and everything else
+  const grp = (cls, label, inner) => `<div class="grp ${cls}"><i>${label}</i><div class="rr">${inner}</div></div>`;
   h += `<div class="sleigh">${SLEIGH_SVG}<div class="sack"><h5 data-tip="${esc(C.boardTips.sack)}">Toy Sack</h5>
-    ${res(piece('cookie', null, 0), P.res.glims, '', 'Cookies')}${res(piece('milk', null, 0), P.res.wax, '', 'Milk')}
-    ${LW.COLOURS.map((c) => res(piece('toy-' + c, null, 0), P.res[c], '', T.toy(c))).join('')}
-    ${res(piece('elf', P.key, 0), P.gw, `${P.gwGen} to<br>hire`, 'Elves in your Toy Sack')}${res(piece('tree', P.key, 0), P.lanterns, 'left', 'Christmas Trees left to place')}
-    ${res(piece('peek', P.key, 0), peeks, 'to place', P.omenTok.length ? `Peek tokens on ${P.omenTok.map((o) => C.night(S.omens.indexOf(o) + 2)).join(' and ')}` : 'Peek tokens')}${res(ico('Take_tiles_from_draft_row'), P.bag.length, 'in<br>Stocking', 'Presents in your Stocking')}
+    ${grp('g-food', 'Milk &amp; Cookies', res(piece('cookie', null, 0), P.res.glims, '', 'Cookies') + res(piece('milk', null, 0), P.res.wax, '', 'Milk'))}
+    ${grp('g-toys', 'Toys', LW.COLOURS.map((c) => res(piece('toy-' + c, null, 0), P.res[c], '', T.toy(c))).join(''))}
+    ${grp('g-more', 'Elves, Trees &amp; more', res(piece('elf', P.key, 0), P.gw, `${P.gwGen} to<br>hire`, 'Elves in your Toy Sack') + res(piece('tree', P.key, 0), P.lanterns, 'left', 'Christmas Trees left to place')
+      + res(piece('peek', P.key, 0), peeks, 'to place', P.omenTok.length ? `Peek tokens on ${P.omenTok.map((o) => C.night(S.omens.indexOf(o) + 2)).join(' and ')}` : 'Peek tokens') + res(ico('Take_tiles_from_draft_row'), P.bag.length, 'in<br>Stocking', 'Presents in your Stocking'))}
   </div></div>`;
   h += '</div>';
   pb.innerHTML = h;
@@ -1841,7 +1894,7 @@ setTimeout(() => {
   if (onlineId) { netResume(onlineId); return; }
   if (load()) { viewP = Math.max(0, S.players.findIndex((P) => !P.ai)); titleBoot = true; render(); fitBoard(); showTitle({ resume: true }); } else showTitle();
 }, 50);
-window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, get stage() { return stepStage; }, get ai() { return { aiBusy, pending: Object.keys(pendingAI).length, worker: !!worker, gen }; }, showOver, quickStart,
+window.LWAPP = { get S() { return S; }, choose: humanChoose, undo, view, applyView, fitBoard, setTray, render, get busy() { return DIR.busy; }, stats: STATS, rstat: RSTAT, get stage() { return stepStage; }, get ai() { return { aiBusy, pending: Object.keys(pendingAI).length, worker: !!worker, gen }; }, showOver, quickStart, plantTree,
   // test hook: does a forced full rebuild change the rail or the tray? (proves the rebuild-skipping never goes stale)
   freshDiff() { const grab = () => ['#rail', '#trayhead', '#pbwrap', '#hand'].map((q) => { const n = $(q); return n ? n.innerHTML.replace(/ style="[^"]*animation[^"]*"/g, '').replace(/ (hl|aipick|acting)(?=[" ])/g, '') : ''; }); const a = grab(); fxDirty = true; render(); const b = grab(); const r = a.map((x, i) => x === b[i]); window.__freshWhy = r.map((ok, i) => { if (ok) return ''; let k = 0; while (a[i][k] === b[i][k]) k++; return ['rail','head','pb','hand'][i] + ': …' + a[i].slice(Math.max(0, k - 80), k + 60) + ' ⟂ ' + b[i].slice(Math.max(0, k - 20), k + 60); }).filter(Boolean); return r; }, parts: { renderBoard, renderTray, renderPlayers, renderPrompt, renderLog, renderStatus }, director: DIR, get inSync() { return renderedSig === sigOf(S); } };
 })();

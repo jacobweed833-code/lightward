@@ -954,3 +954,29 @@ body.phone #trayhead .tref { padding: 5px; }
 .tile .fr { border-width: 2.4cqw; inset: 3.5cqw; box-shadow: 0 0 0 .5cqw var(--ink), inset 0 0 0 .5cqw var(--ink); }
 .tile .stack { inset: 7.5cqw; }
 .tile .stack.sp { inset: 7cqw; }
+
+/* ---- Toy Sack: a bigger sled, counters in three labelled groups (pantry · toys · everything else) ---- */
+.pboard .sleigh { left: 36.4cqw; width: 30.2cqw; top: 9.6cqw; height: 40.2cqw; }
+.pboard .sack { left: 9%; right: 9%; top: 21%; bottom: 2.5%; height: auto; display: flex; flex-direction: column; gap: .7cqw; padding: 0; }
+.pboard .sack h5 { margin: 0 0 .2cqw; font-size: 2.5cqw; }
+.pboard .sack .grp { background: rgba(251,246,232,.9); border-radius: 1.3cqw; padding: .45cqw .6cqw .6cqw; box-shadow: 0 0 0 .18cqw rgba(36,39,44,.55), .1cqw .25cqw .4cqw rgba(30,36,60,.3); }
+.pboard .sack .grp > i { display: block; font: 700 1.05cqw/1 var(--font-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); font-style: normal; margin: 0 0 .45cqw .2cqw; }
+.pboard .sack .rr { display: grid; grid-template-columns: 1fr 1fr; gap: .5cqw; }
+.pboard .sack .g-toys .rr { grid-template-columns: repeat(4, 1fr); }
+.pboard .sack .res { height: 3.7cqw; box-sizing: border-box; padding: 0 .6cqw 0 .3cqw; gap: .35cqw; border-radius: 1.85cqw; }
+.pboard .sack .res .vmeeple.piece { --mh: 3.3cqw; }
+.pboard .sack .res > svg.ico { width: 3.1cqw; height: 3.1cqw; }
+.pboard .sack .res b { font-size: 2.1cqw; }
+.pboard .sack .g-toys .res { padding: 0 .4cqw 0 .15cqw; gap: .1cqw; }
+.pboard .sack .g-toys .res b { font-size: 1.9cqw; }
+.pboard .sack .res small { font-size: 1cqw; line-height: 1.05; }
+
+/* Christmas Tree planting */
+.fxstar { position: absolute; width: 46px; height: 46px; pointer-events: none; z-index: 41; filter: drop-shadow(0 0 8px rgba(254,229,71,.9)); }
+.fxstar svg { width: 100%; height: 100%; display: block; }
+.fxring { position: absolute; width: 120px; height: 40px; border-radius: 50%; border: 4px solid rgba(251,246,232,.9); pointer-events: none; z-index: 39; box-shadow: 0 0 12px rgba(255,255,255,.7); }
+.fxtext.tree { color: #1F6B3A; font-size: 34px; }
+#fxover { position: fixed; inset: 0; pointer-events: none; z-index: 80; overflow: hidden; }
+#fxover .bigtree { position: absolute; transform-origin: 50% 100%; }
+#fxover .bigtree .vmeeple { display: block; }
+.fxring { width: 120px; height: 40px; }

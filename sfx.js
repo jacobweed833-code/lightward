@@ -5,7 +5,7 @@
  * with the synth kept as a fallback until the file has loaded (or if it fails). No game code changes.
  * Every play gets a random +/-4% pitch so repeats never sound mechanical.
  *
- * Foley keys:  hover · click · flick · ribbon · thud · bells · chord · fanfare
+ * Foley keys:  hover · click · flick · ribbon · thud · bells · chord · fanfare · tree
  * Effect keys: slide (sled runners) · flutter (Elf hop) · burn (Cheer sparkle) · moth (Elf to the attic)
  *              rattle / land (Claw Machine dice) · lose
  * Legacy aliases kept for older call sites: place→click, card→flick, tile→flick, light→ribbon, chime→bells,
@@ -113,6 +113,23 @@ const SYN = {
     [[0, 1], [0.14, 1.26], [0.28, 1.5], [0.42, 2], [0.7, 2]].forEach(([dt, m], i) => tone(t + dt, i === 4 ? 1.4 : 0.32, { f0: root * m, gain: 0.08, type: 'sawtooth', a: 0.03, out: brassOut() }));
     [2, 2.52, 3, 4].forEach((m, i) => tone(t + 0.7 + i * 0.05, 1.6, { f0: root * m * 2, gain: 0.05, type: 'sine', a: 0.003 }));
     for (let i = 0; i < 8; i++) bell(t + 0.7 + i * 0.06, R(2400, 3100) * p, 0.035, 0.5);
+  },
+  // a Christmas Tree goes up: a falling whoosh, a soft thump in the snow, then a music-box run up the chord with
+  // sleigh bells and a sparkly shimmer, landing on a warm chord as the lights come on
+  tree(p) {
+    const t = ctx.currentTime;
+    noise(t, 0.42, { f0: 3600 * p, f1: 500 * p, q: 1.2, gain: 0.11, a: 0.08 });
+    tone(t, 0.4, { f0: 1500 * p, f1: 420 * p, gain: 0.03, type: 'triangle', a: 0.05 });
+    const land = t + 0.44;
+    tone(land, 0.24, { f0: 130 * p, f1: 68 * p, gain: 0.34, type: 'sine', a: 0.003 });
+    noise(land, 0.16, { type: 'lowpass', f0: 700 * p, q: 0.6, gain: 0.2, a: 0.002 });
+    const run = t + 0.62; const root = 523.25 * p;
+    [1, 1.25, 1.5, 2, 2.5, 3, 4].forEach((m, i) => { tone(run + i * 0.07, 0.7, { f0: root * m, gain: 0.06, type: 'sine', a: 0.003 }); tone(run + i * 0.07, 0.45, { f0: root * m * 2.01, gain: 0.018, type: 'sine', a: 0.002 }); });
+    for (let i = 0; i < 9; i++) bell(run + 0.05 + i * R(0.04, 0.07), R(2400, 3200) * p, 0.04, 0.5);
+    noise(run + 0.1, 1.1, { type: 'highpass', f0: 6500, q: 0.7, gain: 0.035, a: 0.15 });
+    const ch = run + 0.55;
+    [1, 1.26, 1.5, 2].forEach((m) => tone(ch, 1.4, { f0: 392 * p * m, gain: 0.045, type: 'sine', a: 0.02 }));
+    [1, 1.26, 1.5].forEach((m) => tone(ch, 1.1, { f0: 196 * p * m, gain: 0.04, type: 'sawtooth', a: 0.08, out: brassOut() }));
   },
   // sled runners on snow
   slide(p) { const t = ctx.currentTime; noise(t, 0.26, { f0: 1700 * p, f1: 900 * p, q: 1.1, gain: 0.09, a: 0.04 }); tone(t + 0.22, 0.05, { f0: 760 * p, gain: 0.08, type: 'triangle' }); },
