@@ -154,7 +154,9 @@ function letterHTML(id, opts) {
   const rule = c.rule ? `<p class="lrule">${esc(tx(c.rule))}</p>` : '';
   const sub = c.name ? `<small>${esc(typeName)}</small>` : '';
   const comm = c.type === 'Commission' ? ' promise' : '';
-  return `<div class="letter r-${s0 === 'wild' ? 'wild' : s0}${comm}${rule ? ' has-rule' : ''}" data-card="${id}" title="${esc(title)}"><div class="face"><div class="hd">${suits.map(disc).join('')}<b>${esc(title)}${sub}</b></div>${stamp}<div class="postmark">North<br>Pole<br>Dec</div>${art}${rule}${need}${bonus}</div></div>`;
+  const s1 = s0 === 'wild' ? null : s0, s2 = suits[1] && suits[1] !== 'wild' ? suits[1] : s1;
+  const sv = s1 ? ` style="--s1:var(--toy-${s1});--s1-ink:var(--toy-${s1}-ink);--s2:var(--toy-${s2});--s2-ink:var(--toy-${s2}-ink)"` : '';
+  return `<div class="letter r-${s0 === 'wild' ? 'wild' : s0}${comm}${s2 !== s1 ? ' dual' : ''}${rule ? ' has-rule' : ''}" data-card="${id}" title="${esc(title)}"${sv}><div class="face"><div class="hd">${suits.map(disc).join('')}<b>${esc(title)}${sub}</b></div>${stamp}<div class="postmark">North<br>Pole<br>Dec</div>${art}${rule}${need}${bonus}</div></div>`;
 }
 const letterBack = (n) => `<div class="letter back"><div class="face"><div class="seal">${ico('Draw_Tribute_card')}</div><b>Letters to Santa</b>${n !== undefined ? `<span class="count">${n}</span>` : ''}</div></div>`;
 

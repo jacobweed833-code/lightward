@@ -934,3 +934,15 @@ body.phone #trayhead .tref { padding: 5px; }
 .tile .slot svg.ghost.stk { opacity: .5; filter: saturate(1.1); }
 /* Pull: just the yellow disc and its number (no magnet, no holly) */
 .loc .seal { width: 12cqw; height: 12cqw; top: -4.4cqw; filter: drop-shadow(0 .4cqw .3cqw rgba(36,39,44,.3)); }
+
+/* ---- letters wear their suit: airmail trim and Belief stamp in the toy's colour ---- */
+.letter[style*="--s1"] { background: repeating-linear-gradient(135deg, var(--s1) 0 12px, var(--paper-hi) 12px 18px, var(--s1-ink) 18px 30px, var(--paper-hi) 30px 36px); }
+.letter.dual[style*="--s1"] { background: repeating-linear-gradient(135deg, var(--s1) 0 12px, var(--paper-hi) 12px 18px, var(--s2) 18px 30px, var(--paper-hi) 30px 36px); }
+.letter[style*="--s1"] .stamp { background: var(--s1); }
+.letter.dual[style*="--s1"] .stamp { background: linear-gradient(135deg, var(--s1) 0 50%, var(--s2) 50% 100%); }
+.letter.r-wild .stamp { background: conic-gradient(var(--toy-rose) 0 25%, var(--toy-violet) 0 50%, var(--toy-ivory) 0 75%, var(--toy-teal) 0); }
+/* light suits (pink, lemon) take dark ink so the number stays readable; the wild stamp gets a cream panel */
+.letter.r-rose:not(.dual) .stamp, .letter.r-violet:not(.dual) .stamp { color: var(--ink); }
+.letter.r-rose:not(.dual) .stamp svg, .letter.r-violet:not(.dual) .stamp svg { color: var(--ink); }
+.letter.dual .stamp .num, .letter.r-wild .stamp .num, .letter.dual .stamp small, .letter.r-wild .stamp small { color: var(--ink); background: rgba(251,246,232,.88); border-radius: 3px; padding: 1px 4px; }
+.letter.dual .stamp svg, .letter.r-wild .stamp svg { color: var(--ink); background: rgba(251,246,232,.88); border-radius: 50%; padding: 1px; }
