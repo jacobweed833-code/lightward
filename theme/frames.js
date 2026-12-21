@@ -28,7 +28,9 @@ function ico(name, opts) {
   opts = opts || {}; const id = iconId(name); const cls = opts.cls || 'ico';
   if (!opts.line) {
     if (STK[id]) return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}stk/${STK[id]}_sticker.webp" x="-2" y="-2" width="36" height="36"/></svg>`;
-    if (id === 'Greywing' || id === 'Flight_placement') return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-2" y="-2" width="36" height="36"/>${id === 'Flight_placement' ? '<path d="M3 29 H29" stroke="var(--brand-cocoa)" stroke-width="3" stroke-linecap="round"/>' : ''}</svg>`;
+    // Elf on the Shelf (send an Elf to a shelf space): the elf parachuting in, eye black on
+    if (id === 'Flight_placement') return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_para_sticker.webp" x="-3" y="-3" width="38" height="38"/></svg>`;
+    if (id === 'Greywing') return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-2" y="-2" width="36" height="36"/>${id === 'Flight_placement' ? '<path d="M3 29 H29" stroke="var(--brand-cocoa)" stroke-width="3" stroke-linecap="round"/>' : ''}</svg>`;
     if (BADGE[id]) return `<svg class="${cls} stk" data-i="${id}" viewBox="0 0 32 32" aria-hidden="true"><image href="${AS}crew/elf_isvane_sticker.webp" x="-3" y="-3" width="31" height="31"/>${BADGE[id]}</svg>`;
   }
   return `<svg class="${cls}${opts.mono ? '' : ' colour c-' + id.replace(/[^A-Za-z0-9_-]/g, '')}" data-i="${id}" aria-hidden="true"><use href="#${id}"/></svg>`;
