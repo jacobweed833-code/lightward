@@ -980,3 +980,7 @@ body.phone #trayhead .tref { padding: 5px; }
 #fxover .bigtree { position: absolute; transform-origin: 50% 100%; }
 #fxover .bigtree .vmeeple { display: block; }
 .fxring { width: 120px; height: 40px; }
+
+/* wild ("any toy") presents: all four suit colours, striped like the wild letters */
+.tile .art.foil { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.35), transparent 55%), repeating-linear-gradient(135deg, var(--toy-rose) 0 9cqw, var(--paper-hi) 9cqw 12cqw, var(--toy-violet) 12cqw 21cqw, var(--paper-hi) 21cqw 24cqw, var(--toy-ivory) 24cqw 33cqw, var(--paper-hi) 33cqw 36cqw, var(--toy-teal) 36cqw 45cqw, var(--paper-hi) 45cqw 48cqw); }
+.tile.r-wild .fr { border-color: var(--paper-hi); }
