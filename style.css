@@ -946,3 +946,11 @@ body.phone #trayhead .tref { padding: 5px; }
 .letter.r-rose:not(.dual) .stamp svg, .letter.r-violet:not(.dual) .stamp svg { color: var(--ink); }
 .letter.dual .stamp .num, .letter.r-wild .stamp .num, .letter.dual .stamp small, .letter.r-wild .stamp small { color: var(--ink); background: rgba(251,246,232,.88); border-radius: 3px; padding: 1px 4px; }
 .letter.dual .stamp svg, .letter.r-wild .stamp svg { color: var(--ink); background: rgba(251,246,232,.88); border-radius: 50%; padding: 1px; }
+
+/* ---- present tiles show their suit at a glance: two-tone suit wrapping paper (no cream wash), a bold suit frame ---- */
+.tile .art { filter: none; }
+.tile .art::after { background: rgba(251,246,232,.08); }
+.tile .art.brown::after, .tile .art.foil::after { background: rgba(251,246,232,.3); }
+.tile .fr { border-width: 2.4cqw; inset: 3.5cqw; box-shadow: 0 0 0 .5cqw var(--ink), inset 0 0 0 .5cqw var(--ink); }
+.tile .stack { inset: 7.5cqw; }
+.tile .stack.sp { inset: 7cqw; }
