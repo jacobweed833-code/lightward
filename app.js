@@ -446,11 +446,12 @@ const G = (() => {
   // toy track actions: four cards side by side along the top, from the top left corner
   const cards = { x0: 110, y: top + 90, w: 410, gap: 24 };
   cards.x = (k) => cards.x0 + k * (cards.w + cards.gap);
-  // Elves on the Shelf: three shelves side by side beneath the toy track cards (9, 7, 4)
-  const shelf = { x0: 110, y0: top + 470, gap: 560, label: 84, sp: 70, size: 64 };
-  shelf.colX = (row) => shelf.x0 + [9, 7, 4].indexOf(row) * shelf.gap;
-  shelf.rowY = () => shelf.y0;
-  shelf.spot = (row, j) => ({ x: shelf.colX(row) + shelf.label + j * shelf.sp, y: shelf.y0, w: shelf.size, h: shelf.size });
+  // Elves on the Shelf: a bookcase under the toy track cards, top shelf 9 Cheer, then 7, then 4
+  const shelf = { x0: 118, y0: top + 538, rowH: 146, label: 84, sp: 64, size: 60 };
+  shelf.box = { x: 96, y: top + 404, w: 524, h: 578 };   // the bookcase itself, clear of the Sleigh Route arch
+  shelf.colX = () => shelf.x0;
+  shelf.rowY = (row) => shelf.y0 + [9, 7, 4].indexOf(row) * shelf.rowH;
+  shelf.spot = (row, j) => ({ x: shelf.colX(row) + shelf.label + j * shelf.sp, y: shelf.rowY(row), w: shelf.size, h: shelf.size });
   // Letters to Santa: bottom left, two rows of three (deck, 1, 2 / 3, 4, dead letters)
   const trib = { x0: 110, y0: top + 1640, w: 250, h: 330, gap: 16 };
   const TPOS = { Draw: [0, 0], 1: [0, 1], 2: [0, 2], 3: [1, 0], 4: [1, 1], Discard: [1, 2] };
@@ -461,12 +462,15 @@ const G = (() => {
   // Re-Gift Bin: under the Gift Table
   const ash = { x0: 2680, y0: top + 2120, w: 150, h: 190, gap: 10 };
   ash.rect = (c) => { const k = ['rose', 'violet', 'ivory', 'teal', 'wild'].indexOf(c); return { x: ash.x0 + k * (ash.w + ash.gap), y: ash.y0, w: ash.w, h: ash.h }; };
-  // below the board, in the middle: countdown, Advent calendar, tonight's work order
-  const below = top + Hb + 110;
-  const adv = { x0: 880, y: below, w: 206, h: 133, gap: 16 };
-  adv.x = (k) => adv.x0 + k * (adv.w + adv.gap);   // k = 0 is Dec 19 (no window), 1..5 are the windows
-  const count = { x: 540, y: below - 4, w: 310, h: 140 };
-  const phase = (i) => [adv.x(6) + 70 + i * 122, below + 60];
+  // the Advent Calendar panel, top middle between the toy cards and the Cheer Meter: tonight's work order across
+  // the top, then the countdown beside the calendar's six doors (Dec 19 has no window, then one per night), 2 x 3
+  const advBox = { x: 1866, y: top + 72, w: 1018, h: 468 };
+  const adv = { x0: 2262, y0: top + 258, w: 190, h: 123, gap: 14, vgap: 12 };
+  adv.pos = (k) => ({ x: adv.x0 + (k % 3) * (adv.w + adv.gap), y: adv.y0 + Math.floor(k / 3) * (adv.h + adv.vgap) });
+  adv.x = (k) => adv.pos(k).x;
+  adv.y = adv.y0;
+  const count = { x: 1892, y: top + 258, w: 344, h: 258 };
+  const phase = (i) => [1936 + i * 146, top + 178];
   // C9 score string: a rounded rectangle just inside the board edge, bulging up round the top of the gauge
   const inset = 44, rc = 70;
   const pts = []; const seg = (x0, y0, x1, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
@@ -484,12 +488,12 @@ const G = (() => {
     const tx = q[0] - o[0], ty = q[1] - o[1], tl = Math.hypot(tx, ty) || 1;
     score.push({ x: p[0], y: p[1], nx: ty / tl, ny: -tx / tl });   // outward normal for a clockwise loop
   }
-  return { meter, cards, arch, shelf, trib, draft, ash, adv, count, phase, score, bounds: { x0: -90, y0: top - 90, x1: W + 90, y1: below + 200 } };
+  return { meter, cards, arch, shelf, trib, draft, ash, adv, advBox, count, phase, score, bounds: { x0: -90, y0: top - 90, x1: W + 90, y1: top + Hb + 90 } };
 })();
 // the gauge's 12 stops: from the left, round the bottom, to the right (SVG angles, y down)
 G.meter.ang = LW.MULT_LABEL.map((_, i, a) => Math.PI * 0.96 - i * (Math.PI * 0.92) / (a.length - 1));
 // Mall Santa deck: top right of the board, beside the track cards
-const VIS = { x: 2480, y: BY + 110, w: 285, h: 195 };
+const VIS = { x: 3066, y: BY + 742, w: 285, h: 195 };   // under the Cheer Meter
 const prevNeedle = {};
 
 // ---- the static board: tracks and printed panels, built once per game ----
@@ -584,14 +588,17 @@ function renderStatic() {
   }
   // Elves on the Shelf
   {
-    const Sh = G.shelf;
-    h += at(Sh.x0, Sh.y0 - 96, 520, 56, 'plaque left', `${ico('Flight_placement')} Elves on the Shelf`);
+    const Sh = G.shelf, B = Sh.box;
+    // the bookcase: a wooden case with a wallpapered back, a sign on its crown and an elf keeping watch on top
+    h += at(B.x, B.y + 64, B.w, B.h - 64, 'bookcase', '<i class="post l"></i><i class="post r"></i>');
+    h += at(B.x - 14, B.y, B.w + 28, 84, 'bcsign', `${ico('Flight_placement')}<span>Elves on the Shelf</span>`, '', `data-tip="${esc(C.boardTips.shelf(4))}"`);
+    h += at(B.x + B.w - 34, B.y - 58, 0, 0, 'bcelf', F.piece('elf', 'isvane', 86));
     for (const row of [9, 7, 4]) {
       const y = Sh.rowY(row), x0 = Sh.colX(row); const fd = L.flight_data.find((f) => f.row === row);
-      h += at(x0, y - 6, Sh.label - 10, Sh.size + 12, 'shelflevel', `<b>${row}</b><small>Cheer</small>`, '', `data-tip="${esc(C.boardTips.shelf(row))}"`);
-      h += at(x0 + Sh.label - 8, y + Sh.size + 2, 6 * Sh.sp + 14, 20, 'plank', '');
+      h += at(x0 - 6, y - 2, Sh.label - 16, Sh.size + 4, 'shelflevel', `<b>${row}</b><small>Cheer</small>`, '', `data-tip="${esc(C.boardTips.shelf(row))}"`);
+      h += at(B.x + 16, y + Sh.size + 4, B.w - 32, 44, 'plank', '<i class="brk l"></i><i class="brk r"></i>');
       for (let j = 0; j < 6; j++) { const s = Sh.spot(row, j); const acts = LW.FLIGHT[row][j]; h += at(s.x, s.y, s.w, s.h, 'shelfspot', acts.map((a) => F.act(a)).join(''), '', `title="${esc(F.actTitle(acts))}"`); }
-      if (fd) h += at(x0 + Sh.label - 8, y + Sh.size + 30, 6 * Sh.sp + 14, 0, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);
+      if (fd) h += at(B.x + 40, y + Sh.size + 12, B.w - 80, 28, 'shelfend', `<small>Night’s end</small> ${esc(T(fd.year_end))}`);   // a brass plate on the shelf's own front edge
     }
   }
   // Letters to Santa, Mall Santa deck, Gift Table, Re-Gift Bin
@@ -602,10 +609,11 @@ function renderStatic() {
   for (let r = 0; r < 3; r++) { for (let i = 0; i < 5; i++) { const c = G.draft.rect(r, i); h += at(c.x + 3, c.y + 3, c.w - 6, c.h - 6, 'slotline tile', '', '', `data-tip="${esc(C.boardTips.giftRow(r + 1))}"`); } const c = G.draft.rect(r, 0); h += at(c.x - 64, c.y + 40, 52, 52, 'rownum', `<span>${r + 1}</span>`, '', `data-tip="${esc(C.boardTips.giftRow(r + 1))}"`); }
   h += at(G.draft.x0 + 130, G.draft.y0 - 72, 460, 56, 'plaque left', `${ico('Take_tiles_from_draft_row')} Gift Table`);
   for (const c of ['rose', 'violet', 'ivory', 'teal', 'wild']) { const r = G.ash.rect(c); h += at(r.x, r.y, r.w, r.h, `bin r-${c}`, `<i class="roundel">${ico(c === 'wild' ? 'Wild' : VAN_ICON[c])}</i>`, '', `data-tip="${esc(C.boardTips.bin(c === 'wild' ? 'Wild' : T.toy(c)))}"`); }
-  h += at(G.ash.x0 - 380, G.ash.y0 + 60, 360, 56, 'plaque', `${ico('regift-bin')} Re-Gift Bin`);
+  h += at(G.ash.x0 - 330, G.ash.y0 + 66, 310, 56, 'plaque', `${ico('regift-bin')} Re-Gift Bin`);
   // below the board: tonight's work order
   const PH_ICON = ['clock', 'advent-star', 'bow', 'Flight_placement', 'Consumption', 'Take_tiles_from_draft_row', 'Replenish'];
-  for (let i = 0; i < 7; i++) { const [x, y] = G.phase(i); h += at(x - 50, y - 50, 100, 100, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`, '', `data-tip="${esc(C.boardTips.phase(C.phaseTrack[i]))}"`); if (i) h += at(x - 73, y - 18, 24, 36, 'chev', '›'); }
+  { const AB = G.advBox; h += at(AB.x, AB.y, AB.w, AB.h, 'advbox', `<div class="advhd">${ico('advent-star')}<span>The Advent Calendar</span><small>tonight’s work order</small></div>`); }
+  for (let i = 0; i < 7; i++) { const [x, y] = G.phase(i); h += at(x - 50, y - 50, 100, 100, 'phasestop', ico(PH_ICON[i]) + `<small>${esc(C.phaseTrack[i])}</small>`, '', `data-tip="${esc(C.boardTips.phase(C.phaseTrack[i]))}"`); if (i) h += at(x - 85, y - 18, 24, 36, 'chev', '›'); }
   // North Pole locations (the shuffled map is fixed for the whole game)
   S.locs.forEach((Lc, i) => { const cell = L.locations[i]; h += at(bx(cell[0]), byy(cell[1]), 300, 300, 'locwrap', F.locHTML(Lc.loc), '', `data-i="${i}" data-tip="${esc(locTip(Lc.loc))}"`); });
   st.innerHTML = h;
@@ -629,9 +637,9 @@ function renderBoard() {
   // below the board: countdown and the Advent calendar (Dec 19 has no window, then one window per night)
   const A = G.adv, CD = G.count;
   add(node('countdown', CD.x, CD.y, CD.w, CD.h, `${ico('clock')}<div><small>Countdown</small><b>${S.over ? 'Christmas!' : 6 - Math.min(6, S.year) === 0 ? 'Last night!' : `${7 - Math.min(6, S.year)} nights`}</b></div>`)).dataset.tip = C.boardTips.countdown;
-  const y1 = node('omen first', A.x(0), A.y, A.w, A.h, `<b>${esc(C.night(1))}</b><span>No Advent window tonight</span>`); if (S.year === 1) y1.classList.add('now'); add(y1);
+  const y1 = node('omen first', A.pos(0).x, A.pos(0).y, A.w, A.h, `<b>${esc(C.night(1))}</b><span>No Advent window tonight</span>`); if (S.year === 1) y1.classList.add('now'); add(y1);
   S.omens.forEach((o, i) => {
-    const d = node('omen', A.x(i + 1), A.y, A.w, A.h, scaled(F.adventHTML(o, i + 2), ADV[0], ADV[1], A.w, A.h));
+    const d = node('omen', A.pos(i + 1).x, A.pos(i + 1).y, A.w, A.h, scaled(F.adventHTML(o, i + 2), ADV[0], ADV[1], A.w, A.h));
     if (S.year === i + 2) d.classList.add('now'); if (S.year > i + 2) d.classList.add('past');
     zoomable(d, () => F.adventHTML(o, i + 2), 520);
     const toks = el('div', 'toks');
@@ -735,7 +743,7 @@ function boardRect(t) {
     case 'tdeck': { const r = G.trib.rect('Draw'); return [r.x, r.y, r.w, r.h]; }
     case 'ash': { const r = G.ash.rect(L.ash[t.c] ? t.c : 'wild'); return [r.x, r.y, r.w, r.h]; }
     case 'ashtile': { const c0 = DATA.tiles[t.id].colours[0]; const r = G.ash.rect(L.ash[c0] ? c0 : 'wild'); return [r.x, r.y, r.w, r.h]; }
-    case 'omen': return [G.adv.x(t.i + 1) - 6, G.adv.y - 6, G.adv.w + 12, G.adv.h + 12];
+    case 'omen': { const q = G.adv.pos(t.i + 1); return [q.x - 6, q.y - 6, G.adv.w + 12, G.adv.h + 12]; }
     case 'tilebag': return [G.draft.x0 - 30, G.draft.y0 - 80, 140, 72];
   }
   return null;
@@ -1528,13 +1536,13 @@ function renderTray() {
 // Nightly log: one short line per event, tagged and coloured by character, in the game's own words.
 // Hovering a line that names a place lights that place on the board.
 const LOG_AREAS = [
-  [/Elves? on the Shelf|\bShelf\b/, () => [G.shelf.x0 - 20, G.shelf.y0 - 110, 3 * G.shelf.gap, 270]],
+  [/Elves? on the Shelf|\bShelf\b/, () => [G.shelf.box.x - 20, G.shelf.box.y - 70, G.shelf.box.w + 40, G.shelf.box.h + 90]],
   [/Sleigh Route|\bsled\b|Sleigh Barn|tailwind/i, () => { const A = G.arch; return [A.cx - A.ro - 50, A.cy - A.ro - 50, 2 * A.ro + 100, A.ro + 50 - A.ri * 0.62]; }],
   [/Gift Table/, () => [G.draft.x0 - 80, G.draft.y0 - 80, 5 * (G.draft.s + G.draft.gap) + 90, 3 * (G.draft.s + G.draft.gap) + 90]],
   [/Re-Gift Bin|down the chimney/i, () => [G.ash.x0 - 10, G.ash.y0 - 40, 5 * (G.ash.w + G.ash.gap) + 10, G.ash.h + 50]],
   [/Letters? to Santa|\bletters?\b/i, () => [G.trib.x0 - 10, G.trib.y0 - 80, 3 * (G.trib.w + G.trib.gap) + 10, 2 * (G.trib.h + G.trib.gap) + 80]],
   [/Cheer Meter/, () => [G.meter.cx - G.meter.FR, G.meter.cy - G.meter.FR, 2 * G.meter.FR, 2 * G.meter.FR]],
-  [/Advent/, () => [G.count.x - 10, G.adv.y - 14, G.adv.x(6) - G.count.x + 20, G.adv.h + 28]],
+  [/Advent/, () => [G.advBox.x - 10, G.advBox.y - 10, G.advBox.w + 20, G.advBox.h + 20]],
   [/Mall Santa|Santa Chair/, () => [VIS.x, VIS.y, VIS.w, VIS.h]],
 ];
 function logRef(t) {

@@ -984,3 +984,46 @@ body.phone #trayhead .tref { padding: 5px; }
 /* wild ("any toy") presents: all four suit colours, striped like the wild letters */
 .tile .art.foil { background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.35), transparent 55%), repeating-linear-gradient(135deg, var(--toy-rose) 0 9cqw, var(--paper-hi) 9cqw 12cqw, var(--toy-violet) 12cqw 21cqw, var(--paper-hi) 21cqw 24cqw, var(--toy-ivory) 24cqw 33cqw, var(--paper-hi) 33cqw 36cqw, var(--toy-teal) 36cqw 45cqw, var(--paper-hi) 45cqw 48cqw); }
 .tile.r-wild .fr { border-color: var(--paper-hi); }
+
+/* ================= board layout pass: every part has a home on the board ================= */
+/* Elves on the Shelf: a wooden bookcase with a wallpapered back */
+.bookcase { box-sizing: border-box; border-radius: 14px;
+  background: radial-gradient(circle, rgba(184,51,58,.22) 2.2px, transparent 2.6px) 0 0 / 26px 26px, radial-gradient(circle, rgba(47,107,74,.2) 2.2px, transparent 2.6px) 13px 13px / 26px 26px, var(--knit), #F1E4C8;
+  box-shadow: inset 0 0 0 16px #7C4A2C, inset 0 0 0 18px #4E2C18, inset 0 10px 18px 14px rgba(60,32,16,.35), 0 0 0 2px rgba(36,39,44,.5), 6px 12px 14px rgba(30,36,60,.4); }
+.bookcase .post { display: none; }
+.bcsign { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 14px; border-radius: 16px 16px 8px 8px;
+  background: var(--knit-lt), linear-gradient(#93573A, #6E3E24); color: #FBF6E8; box-shadow: 0 0 0 2px rgba(36,39,44,.5), 0 6px 0 #4E2C18, 4px 12px 12px rgba(30,36,60,.35); outline: 2.5px dashed rgba(251,246,232,.55); outline-offset: -9px; pointer-events: auto; }
+.bcsign .ico { width: 62px; height: 62px; margin-top: -8px; }
+.bcsign span { font: 400 40px/1 var(--font-display); text-shadow: 0 2px 0 rgba(36,39,44,.4); white-space: nowrap; }
+.bcelf { z-index: 2; } .bcelf .vmeeple { display: block; transform: rotate(6deg); filter: drop-shadow(2px 4px 3px rgba(30,36,60,.4)); }
+.plank { border-radius: 4px; background: var(--knit-lt), linear-gradient(#B07B52, #8A5636 55%, #6B3F25); box-shadow: 0 0 0 1.5px rgba(36,39,44,.45), 0 7px 6px rgba(50,26,12,.35); outline: 0; }
+.plank .brk { position: absolute; top: 18px; width: 26px; height: 26px; background: linear-gradient(135deg, #6B3F25 50%, transparent 50%); }
+.plank .brk.l { left: 20px; } .plank .brk.r { right: 20px; transform: scaleX(-1); }
+.shelflevel { border-radius: 12px 12px 34px 34px; }
+.shelflevel b { font-size: 40px; } .shelflevel small { font-size: 11px; }
+.shelfend { padding: 5px 10px; border-radius: 8px; font: 600 15px/1.2 var(--font-ui); background: linear-gradient(#F3D98A, #D9B25A); outline: 0; box-shadow: 0 0 0 1.5px rgba(92,62,20,.7), inset 0 1px 0 rgba(255,255,255,.6), 0 3px 4px rgba(50,26,12,.3); color: #3A2A10; }
+.shelfend small { color: #8A2A24; font-size: 12px; }
+.shelfspot .ico { width: 26px; height: 26px; }
+/* the Advent Calendar panel */
+.advbox { box-sizing: border-box; border-radius: 22px; background: var(--knit-lt), #24543A; box-shadow: 0 0 0 2px rgba(36,39,44,.5), 6px 12px 14px rgba(30,36,60,.4); outline: 3px dashed rgba(251,246,232,.6); outline-offset: -11px; }
+.advbox .advhd { display: flex; align-items: center; gap: 12px; padding: 14px 26px 0; color: #FBF6E8; }
+.advbox .advhd .ico { width: 40px; height: 40px; }
+.advbox .advhd span { font: 400 36px/1 var(--font-display); }
+.advbox .advhd small { margin-left: auto; font: 700 15px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.advbox ~ .phasestop { width: 92px !important; height: 92px !important; margin: 4px 0 0 4px; }
+.phasestop small { top: 98px; font-size: 15px; }
+.countdown { background: var(--knit-lt), var(--wool-red); }
+.bcsign span { font-size: 34px; } .bcsign .ico { width: 54px; height: 54px; }
+.advbox ~ .phasestop { width: 82px !important; height: 82px !important; margin: 9px 0 0 9px; }
+.advbox ~ .phasestop .ico { width: 44px; height: 44px; }
+.phasestop small { top: 88px; font-size: 14px; }
+.advbox ~ .chev { margin-top: 0; }
+/* the countdown stands tall beside the calendar doors */
+.countdown { flex-direction: column; justify-content: center; text-align: center; gap: 10px; padding: 16px; }
+.countdown .ico { width: 96px; height: 96px; }
+.countdown b { font-size: 46px; }
+.advbox .advhd { padding-top: 12px; } .advbox .advhd span { font-size: 30px; } .advbox .advhd .ico { width: 34px; height: 34px; }
+.plank { border-radius: 5px; }
+.plank .brk { top: 42px; }
+.shelfend { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; white-space: nowrap; font: 600 13px/1 var(--font-ui); }
+.shelfend small { font-size: 11px; }
